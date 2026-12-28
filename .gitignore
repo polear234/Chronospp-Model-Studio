@@ -1,0 +1,5 @@
+.webview2/
+tests/tmp/
+tests/tmp-*/
+*.log
+*.chm

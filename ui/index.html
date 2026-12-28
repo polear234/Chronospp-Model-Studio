@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>Chm Studio · 本地包构建工作台</title>
+<style>
+:root {
+  --font-sans: "Noto Sans SC", "Source Han Sans SC", sans-serif;
+  --sat: env(safe-area-inset-top, 14px);
+  --sab: env(safe-area-inset-bottom, 16px);
+  --ambient-light-field:
+    radial-gradient(58% 64% at 18% 20%, rgba(56, 152, 255, 0.30) 0%, transparent 62%),
+    radial-gradient(54% 58% at 84% 22%, rgba(255, 166, 108, 0.26) 0%, transparent 60%),
+    radial-gradient(58% 60% at 52% 86%, rgba(36, 200, 150, 0.28) 0%, transparent 64%),
+    radial-gradient(46% 52% at 88% 82%, rgba(138, 122, 248, 0.16) 0%, transparent 58%),
+    #DCE7F5;
+  --ink-primary: #0B1320;
+  --ink-secondary: #475569;
+  --ink-muted: #64748B;
+  --glass-neutral-bg: linear-gradient(154deg, rgba(255,255,255,0.68) 0%, rgba(240,248,255,0.32) 52%, rgba(255,255,255,0.56) 100%);
+  --glass-rim: rgba(255, 255, 255, 0.94);
+  --glass-bevel: inset 0 1.6px 0 rgba(255, 255, 255, 0.98), inset 1.4px 0 0 rgba(255, 255, 255, 0.85);
+  --glass-caustic-blue: 0 20px 44px -14px rgba(14, 165, 233, 0.24), 0 6px 16px rgba(10, 28, 64, 0.08);
+  --glass-caustic-emerald: 0 22px 48px -14px rgba(16, 185, 129, 0.26), 0 6px 16px rgba(10, 28, 64, 0.08);
+  --glass-caustic-amber: 0 22px 48px -14px rgba(245, 158, 11, 0.24), 0 6px 16px rgba(10, 28, 64, 0.08);
+  --glass-hero-emerald: radial-gradient(85% 90% at 24% 24%, rgba(52, 211, 153, 0.24) 0%, transparent 72%), var(--glass-neutral-bg);
+  --glass-hero-amber: radial-gradient(85% 90% at 78% 24%, rgba(251, 146, 60, 0.22) 0%, transparent 72%), var(--glass-neutral-bg);
+  --r-outer: 28px;
+  --pad-card: 10px;
+  --r-inner: calc(var(--r-outer) - var(--pad-card));
+  --surface-sheet: rgba(244, 249, 255, 0.90);
+  --surface-input: rgba(255, 255, 255, 0.72);
+  --border-subtle: rgba(15, 23, 42, 0.10);
+  --accent: #0F766E;
+  --accent-strong: #065F46;
+  --danger: #B91C1C;
+  --warn: #B45309;
+  --shadow-soft: 0 18px 42px -18px rgba(15, 23, 42, 0.26);
+}
+[data-theme="dark"] {
+  --ambient-light-field:
+    radial-gradient(56% 62% at 20% 22%, rgba(14, 165, 233, 0.16) 0%, transparent 64%),
+    radial-gradient(52% 58% at 82% 76%, rgba(16, 185, 129, 0.13) 0%, transparent 64%),
+    #0A0D12;
+  --ink-primary: #F8FAFC;
+  --ink-secondary: #94A3B8;
+  --ink-muted: #64748B;
+  --glass-neutral-bg: linear-gradient(154deg, rgba(255,255,255,0.09) 0%, rgba(20,26,38,0.62) 52%, rgba(255,255,255,0.05) 100%);
+  --glass-rim: rgba(255, 255, 255, 0.18);
+  --glass-bevel: inset 0 1.4px 0 rgba(255, 255, 255, 0.28), inset 1px 0 0 rgba(255, 255, 255, 0.16);
+  --glass-caustic-blue: 0 24px 56px -14px rgba(0, 0, 0, 0.65), 0 10px 26px -8px rgba(14, 165, 233, 0.22);
+  --glass-caustic-emerald: 0 24px 56px -14px rgba(0, 0, 0, 0.65), 0 10px 26px -8px rgba(16, 185, 129, 0.24);
+  --glass-caustic-amber: 0 24px 56px -14px rgba(0, 0, 0, 0.65), 0 10px 26px -8px rgba(245, 158, 11, 0.22);
+  --surface-sheet: rgba(16, 20, 29, 0.92);
+  --surface-input: rgba(255, 255, 255, 0.06);
+  --border-subtle: rgba(255, 255, 255, 0.12);
+  --accent: #5EEAD4;
+  --accent-strong: #99F6E4;
+  --danger: #FCA5A5;
+  --warn: #FCD34D;
+  --shadow-soft: 0 18px 42px -18px rgba(0, 0, 0, 0.6);
+}
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+html { height: 100%; font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
+body {
+  min-height: 100dvh;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  overscroll-behavior: none;
+  color: var(--ink-primary);
+  background: var(--ambient-light-field);
+  transition: background 300ms ease, color 300ms ease;
+}
+button, a, nav, header, [role="button"], [role="tab"] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+input, textarea, select {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink-primary);
+  background: var(--surface-input);
+  border: 1px solid var(--border-subtle);
+  outline: none;
+}
+input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.12); }
+.scroll-contain { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.tap-target { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.pressable { transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease, box-shadow 180ms ease; }
+.pressable:active { transform: scale(0.96); opacity: 0.88; }
+.selectable-body { -webkit-user-select: text; user-select: text; }
+
+/* 1s 棱镜聚光开屏 */
+.launch-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(42% 48% at 50% 50%, rgba(255,255,255,0.72), transparent 68%),
+    radial-gradient(58% 64% at 24% 28%, rgba(56, 152, 255, 0.30), transparent 62%),
+    radial-gradient(54% 58% at 80% 74%, rgba(16, 185, 129, 0.24), transparent 64%),
+    #DCE7F5;
+  transition: opacity 360ms ease, visibility 360ms ease;
+}
+.launch-splash.is-gone { opacity: 0; visibility: hidden; pointer-events: none; }
+.splash-prism {
+  width: 148px;
+  height: 148px;
+  border-radius: 38px;
+  background: conic-gradient(from 140deg, rgba(255,255,255,0.92), rgba(56,152,255,0.34), rgba(255,255,255,0.86), rgba(16,185,129,0.30), rgba(255,255,255,0.92));
+  box-shadow: inset 0 2px 0 rgba(255,255,255,0.95), 0 26px 60px -16px rgba(14,165,233,0.34);
+  animation: prismTurn 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  position: relative;
+}
+.splash-prism::after {
+  content: "";
+  position: absolute;
+  inset: 22px;
+  border-radius: 22px;
+  border: 1.5px solid rgba(255,255,255,0.72);
+  background: linear-gradient(154deg, rgba(255,255,255,0.34), rgba(255,255,255,0.06));
+  backdrop-filter: blur(18px);
+}
+.splash-brand {
+  position: absolute;
+  margin-top: 200px;
+  font-size: 15px;
+  letter-spacing: 0.26em;
+  color: #1E293B;
+  font-weight: 600;
+}
+@keyframes prismTurn { from { transform: scale(0.72) rotate(-14deg); opacity: 0; filter: blur(8px); } to { transform: scale(1) rotate(0); opacity: 1; filter: blur(0); } }
+
+/* 桌面 Mica 工作台 */
+.desktop-workbench {
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 0;
+  overflow: hidden;
+}
+.sidebar {
+  height: 100dvh;
+  padding: calc(24px + var(--sat)) 16px calc(20px + var(--sab));
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.54), rgba(240,248,255,0.22));
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border-right: 1px solid rgba(255,255,255,0.62);
+  box-shadow: inset -1px 0 0 rgba(255,255,255,0.5);
+  z-index: 2;
+}
+[data-theme="dark"] .sidebar { background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(15,20,30,0.34)); border-right-color: rgba(255,255,255,0.10); box-shadow: inset -1px 0 0 rgba(255,255,255,0.08); }
+.brand { display: flex; align-items: center; gap: 12px; padding: 6px 8px 18px; }
+.brand-mark { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: linear-gradient(154deg, rgba(255,255,255,0.82), rgba(255,255,255,0.28)); border: 1px solid rgba(255,255,255,0.9); box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.98), 0 10px 22px -10px rgba(14,165,233,0.34); }
+[data-theme="dark"] .brand-mark { background: linear-gradient(154deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04)); border-color: rgba(255,255,255,0.18); box-shadow: inset 0 1.4px 0 rgba(255,255,255,0.28), 0 10px 22px -10px rgba(0,0,0,0.6); }
+.brand-name { font-size: 17px; font-weight: 700; letter-spacing: 0.01em; }
+.brand-sub { font-size: 11px; color: var(--ink-muted); margin-top: 2px; letter-spacing: 0.08em; }
+.nav-section-label { padding: 0 10px 8px; font-size: 11px; letter-spacing: 0.14em; color: var(--ink-muted); }
+.nav-list { display: flex; flex-direction: column; gap: 6px; }
+.nav-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ink-secondary);
+  border-radius: 16px;
+  padding: 12px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  cursor: pointer;
+  text-align: left;
+}
+.nav-item.active { color: var(--ink-primary); background: linear-gradient(154deg, rgba(255,255,255,0.74), rgba(255,255,255,0.28)); box-shadow: inset 0 1.2px 0 rgba(255,255,255,0.95), 0 10px 24px -16px rgba(14,165,233,0.42); }
+[data-theme="dark"] .nav-item.active { background: linear-gradient(154deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04)); box-shadow: inset 0 1.2px 0 rgba(255,255,255,0.24), 0 10px 24px -16px rgba(0,0,0,0.6); }
+.nav-item:hover { color: var(--ink-primary); }
+.nav-item svg { width: 18px; height: 18px; flex: 0 0 18px; }
+.sidebar-foot { margin-top: auto; padding: 14px 10px 0; border-top: 1px solid rgba(15,23,42,0.08); font-size: 12px; color: var(--ink-muted); line-height: 1.7; }
+[data-theme="dark"] .sidebar-foot { border-top-color: rgba(255,255,255,0.10); }
+.workspace { min-width: 0; height: 100dvh; display: flex; flex-direction: column; }
+.topbar {
+  min-height: 72px;
+  padding: calc(14px + var(--sat)) 32px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid rgba(255,255,255,0.44);
+  background: linear-gradient(180deg, rgba(255,255,255,0.36), rgba(255,255,255,0.08));
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+}
+[data-theme="dark"] .topbar { border-bottom-color: rgba(255,255,255,0.10); background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02)); }
+.topbar-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.topbar-title h1 { font-size: 18px; font-weight: 700; letter-spacing: 0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar-sub { color: var(--ink-muted); font-size: 12px; margin-top: 2px; }
+.topbar-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.status-pill { display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px; border-radius: 999px; font-size: 12px; color: var(--ink-secondary); background: rgba(255,255,255,0.42); border: 1px solid rgba(255,255,255,0.66); box-shadow: inset 0 1.2px 0 rgba(255,255,255,0.86); }
+[data-theme="dark"] .status-pill { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.14); box-shadow: inset 0 1.2px 0 rgba(255,255,255,0.18); }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: #10B981; box-shadow: 0 0 0 4px rgba(16,185,129,0.14); }
+.status-dot.warn { background: #F59E0B; box-shadow: 0 0 0 4px rgba(245,158,11,0.14); }
+.status-dot.error { background: #EF4444; box-shadow: 0 0 0 4px rgba(239,68,68,0.14); }
+.icon-btn { border: 1px solid rgba(255,255,255,0.66); background: rgba(255,255,255,0.36); color: var(--ink-primary); border-radius: 14px; padding: 0 12px; height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-size: 13px; cursor: pointer; box-shadow: inset 0 1.2px 0 rgba(255,255,255,0.82); }
+[data-theme="dark"] .icon-btn { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.14); box-shadow: inset 0 1.2px 0 rgba(255,255,255,0.18); }
+.icon-btn svg { width: 16px; height: 16px; }
+.main-scroll { flex: 1; overflow-y: auto; padding: 26px 32px calc(40px + var(--sab)); overscroll-behavior: contain; }
+.content-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.eyebrow { font-size: 11px; letter-spacing: 0.18em; color: var(--ink-muted); margin-bottom: 6px; }
+.content-head h2 { font-size: 26px; line-height: 1.2; letter-spacing: -0.02em; }
+.content-head p { color: var(--ink-secondary); font-size: 13px; margin-top: 7px; }
+.workbench-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, 0.95fr); gap: 20px; align-items: start; }
+.column-left, .column-right { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.prism-glass-card {
+  border-radius: var(--r-outer);
+  padding: var(--pad-card);
+  background: var(--glass-neutral-bg);
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  border: 1.4px solid var(--glass-rim);
+  box-shadow: var(--glass-bevel), var(--glass-caustic-blue);
+  position: relative;
+}
+.prism-glass-inner { border-radius: var(--r-inner); }
+@supports (corner-shape: squircle) { .prism-glass-card, .prism-glass-inner { corner-shape: squircle; } }
+.hero-card { box-shadow: var(--glass-bevel), var(--glass-caustic-amber); }
+.hero-emerald { background: var(--glass-hero-emerald); box-shadow: var(--glass-bevel), var(--glass-caustic-emerald); }
+.hero-amber { background: var(--glass-hero-amber); box-shadow: var(--glass-bevel), var(--glass-caustic-amber); }
+.card-inner { padding: 20px; }
+.card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.card-title { font-size: 15px; font-weight: 650; letter-spacing: 0.01em; }
+.card-kicker { font-size: 11px; color: var(--ink-muted); letter-spacing: 0.12em; margin-bottom: 4px; }
+.card-note { font-size: 12px; color: var(--ink-muted); line-height: 1.6; }
+.field-label { display: block; font-size: 12px; color: var(--ink-secondary); margin: 0 0 7px 2px; }
+.field { width: 100%; border-radius: 16px; padding: 12px 14px; background: var(--surface-input); border: 1px solid var(--border-subtle); box-shadow: inset 0 1px 0 rgba(255,255,255,0.55); }
+[data-theme="dark"] .field { box-shadow: inset 0 1px 0 rgba(255,255,255,0.10); }
+.field-row { display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 16px; }
+.field-with-button { display: flex; align-items: center; gap: 8px; }
+.field-with-button .field { flex: 1; min-width: 0; }
+.browse-button { flex: 0 0 auto; white-space: nowrap; }
+.field-help { font-size: 11px; color: var(--ink-muted); margin: 6px 2px 0; line-height: 1.5; }
+.segmented { position: relative; display: inline-flex; padding: 4px; border-radius: 18px; background: rgba(15,23,42,0.06); border: 1px solid rgba(255,255,255,0.56); box-shadow: inset 0 1px 3px rgba(15,23,42,0.08); margin-bottom: 16px; }
+[data-theme="dark"] .segmented { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.12); box-shadow: inset 0 1px 3px rgba(0,0,0,0.3); }
+.seg-btn { position: relative; z-index: 1; border: 0; background: transparent; color: var(--ink-secondary); font-size: 13px; font-weight: 600; padding: 9px 16px; border-radius: 14px; cursor: pointer; min-height: 44px; }
+.seg-btn.active { color: var(--ink-primary); }
+.water-thumb { position: absolute; z-index: 0; top: 4px; left: 0; height: calc(100% - 8px); width: 86px; border-radius: 14px; background: linear-gradient(154deg, rgba(255,255,255,0.86), rgba(255,255,255,0.42)); box-shadow: inset 0 1.4px 0 rgba(255,255,255,0.98), 0 8px 18px -10px rgba(14,165,233,0.42); transform-origin: center; will-change: transform; }
+[data-theme="dark"] .water-thumb { background: linear-gradient(154deg, rgba(255,255,255,0.16), rgba(255,255,255,0.06)); box-shadow: inset 0 1.2px 0 rgba(255,255,255,0.28), 0 8px 18px -10px rgba(0,0,0,0.7); }
+.action-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.btn-primary { border: 0; border-radius: 16px; padding: 13px 18px; min-height: 46px; color: #052E2B; background: linear-gradient(154deg, #99F6E4, #34D399); font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: inset 0 1.4px 0 rgba(255,255,255,0.82), 0 14px 28px -14px rgba(16,185,129,0.6); display: inline-flex; align-items: center; gap: 8px; }
+.btn-primary:disabled { opacity: 0.58; cursor: wait; }
+.btn-secondary { border: 1px solid var(--border-subtle); border-radius: 16px; padding: 12px 16px; min-height: 46px; color: var(--ink-primary); background: rgba(255,255,255,0.38); font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+[data-theme="dark"] .btn-secondary { background: rgba(255,255,255,0.06); }
+.btn-secondary svg, .btn-primary svg { width: 16px; height: 16px; }
+.result-banner { display: flex; align-items: flex-start; gap: 10px; padding: 13px 14px; border-radius: 16px; background: rgba(15,23,42,0.045); border: 1px solid var(--border-subtle); margin-bottom: 14px; min-height: 48px; }
+[data-theme="dark"] .result-banner { background: rgba(255,255,255,0.045); }
+.result-banner.ok { background: rgba(16,185,129,0.10); border-color: rgba(16,185,129,0.24); }
+.result-banner.error { background: rgba(239,68,68,0.09); border-color: rgba(239,68,68,0.22); }
+.result-icon { width: 20px; height: 20px; flex: 0 0 20px; margin-top: 1px; }
+.result-text { font-size: 13px; line-height: 1.55; color: var(--ink-secondary); overflow-wrap: anywhere; }
+.result-text strong { color: var(--ink-primary); font-weight: 650; }
+.manifest-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+.meta-tile { border-radius: 16px; padding: 12px 13px; background: rgba(255,255,255,0.34); border: 1px solid rgba(255,255,255,0.56); box-shadow: inset 0 1px 0 rgba(255,255,255,0.65); min-width: 0; }
+[data-theme="dark"] .meta-tile { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.10); box-shadow: inset 0 1px 0 rgba(255,255,255,0.12); }
+.meta-label { font-size: 11px; color: var(--ink-muted); margin-bottom: 5px; }
+.meta-value { font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+.entry-list { display: flex; flex-direction: column; gap: 8px; }
+.entry-row { width: 100%; border: 1px solid rgba(255,255,255,0.56); border-radius: 16px; background: rgba(255,255,255,0.34); padding: 11px 13px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; cursor: pointer; color: var(--ink-primary); box-shadow: inset 0 1px 0 rgba(255,255,255,0.7); }
+[data-theme="dark"] .entry-row { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.10); box-shadow: inset 0 1px 0 rgba(255,255,255,0.12); }
+.entry-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.entry-icon { width: 30px; height: 30px; border-radius: 10px; flex: 0 0 30px; display: grid; place-items: center; background: rgba(14,165,233,0.10); color: var(--accent); }
+.entry-icon svg { width: 16px; height: 16px; }
+.entry-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entry-meta { font-size: 11px; color: var(--ink-muted); margin-top: 2px; }
+.entry-side { font-size: 11px; color: var(--ink-muted); white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
+.entry-row.source-row-ghost-out { opacity: 0 !important; transition: opacity 55ms linear !important; }
+.empty-state { border: 1px dashed var(--border-subtle); border-radius: 16px; padding: 20px 14px; text-align: center; color: var(--ink-muted); font-size: 13px; line-height: 1.7; }
+.status-hero-value { font-size: 34px; line-height: 1.05; letter-spacing: -0.04em; font-weight: 750; margin: 4px 0 6px; }
+.status-hero-sub { font-size: 12px; color: var(--ink-secondary); line-height: 1.55; }
+.wave-cup { position: relative; width: 76px; height: 92px; border-radius: 18px 18px 24px 24px; overflow: hidden; border: 1.4px solid rgba(255,255,255,0.72); background: rgba(255,255,255,0.22); box-shadow: inset 0 1.4px 0 rgba(255,255,255,0.85); flex: 0 0 76px; }
+[data-theme="dark"] .wave-cup { border-color: rgba(255,255,255,0.18); background: rgba(255,255,255,0.05); box-shadow: inset 0 1.2px 0 rgba(255,255,255,0.2); }
+.wave-cup svg { position: absolute; left: -10%; bottom: 0; width: 120%; height: 100%; }
+.wave-cup .wave-back { animation: waveShift 4.8s ease-in-out infinite alternate; }
+.wave-cup .wave-front { animation: waveShift 3.6s ease-in-out infinite alternate-reverse; }
+.wave-cup .meniscus { fill: rgba(16,185,129,0.34); }
+@keyframes waveShift { from { transform: translateX(-8px); } to { transform: translateX(8px); } }
+.status-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.status-stats { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.status-number { font-size: 22px; font-weight: 750; letter-spacing: -0.02em; }
+.status-number-label { font-size: 10px; color: var(--ink-muted); letter-spacing: 0.08em; }
+.done-stamp { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 6px 10px; font-size: 11px; color: var(--accent-strong); background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.24); opacity: 0; transform: translateY(4px) scale(0.96); transition: opacity 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1); }
+.done-stamp.show { opacity: 1; transform: translateY(0) scale(1); }
+.sparkle { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: #6EE7B7; pointer-events: none; animation: sparkleBurst 720ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes sparkleBurst { 0% { opacity: 1; transform: translate(0,0) scale(0.4); } 100% { opacity: 0; transform: translate(var(--sx), var(--sy)) scale(1.2); } }
+.log-list { display: flex; flex-direction: column; gap: 9px; max-height: 210px; overflow-y: auto; padding-right: 2px; overscroll-behavior: contain; }
+.log-row { display: grid; grid-template-columns: 46px 1fr; gap: 9px; align-items: start; font-size: 12px; line-height: 1.5; color: var(--ink-secondary); }
+.log-time { color: var(--ink-muted); font-size: 11px; padding-top: 1px; }
+.log-msg { overflow-wrap: anywhere; }
+.log-row.error .log-msg { color: var(--danger); }
+.log-row.ok .log-msg { color: var(--accent-strong); }
+.facts-list { display: flex; flex-direction: column; gap: 11px; }
+.fact-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; font-size: 12px; line-height: 1.55; }
+.fact-row span:first-child { color: var(--ink-muted); flex: 0 0 auto; }
+.fact-row span:last-child { color: var(--ink-secondary); text-align: right; overflow-wrap: anywhere; }
+.footer-note { margin-top: 18px; color: var(--ink-muted); font-size: 11px; text-align: right; letter-spacing: 0.02em; }
+.help-panel { display: none; }
+.help-panel.show { display: block; }
+.workbench-panel.hidden { display: none; }
+.help-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.help-step { padding: 18px; border-radius: 18px; background: rgba(255,255,255,0.30); border: 1px solid rgba(255,255,255,0.52); }
+[data-theme="dark"] .help-step { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.10); }
+.help-step-index { font-size: 11px; letter-spacing: 0.14em; color: var(--ink-muted); margin-bottom: 8px; }
+.help-step h3 { font-size: 14px; margin-bottom: 8px; }
+.help-step p { font-size: 12px; line-height: 1.7; color: var(--ink-secondary); }
+
+/* 0.20s 原位缩放 + 零重影详情 */
+.detailShell {
+  position: fixed;
+  top: 24px;
+  left: 24px;
+  width: min(620px, calc(100vw - 48px));
+  z-index: 70;
+  visibility: hidden;
+  transform-origin: top left;
+  transition: transform 210ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 210ms ease, opacity 180ms ease;
+  will-change: transform;
+  border-radius: 28px;
+  padding: 10px;
+  background: var(--glass-neutral-bg);
+  backdrop-filter: blur(30px) saturate(190%);
+  -webkit-backdrop-filter: blur(30px) saturate(190%);
+  border: 1.4px solid var(--glass-rim);
+  box-shadow: var(--glass-bevel), 0 30px 70px -18px rgba(15,23,42,0.38);
+}
+.detailShell.is-open { visibility: visible; }
+.detail-inner-content { border-radius: 18px; padding: 22px; background: var(--surface-sheet); opacity: 0; transform: translateY(6px); transition: opacity 110ms ease-out 95ms, transform 140ms cubic-bezier(0.22, 1, 0.36, 1) 95ms; }
+.detailShell.is-open .detail-inner-content { opacity: 1; transform: translateY(0); }
+.detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
+.detail-title { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.detail-kicker { font-size: 11px; color: var(--ink-muted); letter-spacing: 0.12em; margin-bottom: 4px; }
+.detail-close { border: 1px solid var(--border-subtle); border-radius: 12px; width: 40px; height: 40px; display: grid; place-items: center; background: rgba(255,255,255,0.32); color: var(--ink-primary); cursor: pointer; flex: 0 0 40px; }
+[data-theme="dark"] .detail-close { background: rgba(255,255,255,0.06); }
+.detail-close svg { width: 16px; height: 16px; }
+.detail-body { display: grid; gap: 10px; }
+.detail-line { display: flex; justify-content: space-between; gap: 16px; font-size: 13px; line-height: 1.55; padding: 9px 0; border-bottom: 1px solid var(--border-subtle); }
+.detail-line:last-child { border-bottom: 0; }
+.detail-line span:first-child { color: var(--ink-muted); }
+.detail-line span:last-child { color: var(--ink-primary); text-align: right; overflow-wrap: anywhere; }
+.flight-drop { position: fixed; z-index: 80; width: 16px; height: 16px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle at 34% 28%, rgba(255,255,255,0.95), rgba(52,211,153,0.86) 46%, rgba(16,185,129,0.44) 72%, transparent 76%); box-shadow: 0 0 18px rgba(16,185,129,0.54); will-change: transform; }
+
+@media (max-width: 1120px) {
+  .desktop-workbench { grid-template-columns: 190px minmax(0, 1fr); }
+  .main-scroll { padding: 22px 22px calc(34px + var(--sab)); }
+  .topbar { padding-left: 22px; padding-right: 22px; }
+  .workbench-grid { grid-template-columns: 1fr; }
+  .column-right { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .column-right .prism-glass-card:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 820px) {
+  .desktop-workbench { grid-template-columns: 1fr; }
+  .sidebar { display: none; }
+  .topbar { padding-left: 16px; padding-right: 16px; }
+  .main-scroll { padding: 20px 16px calc(30px + var(--sab)); }
+  .column-right { grid-template-columns: 1fr; }
+  .help-grid { grid-template-columns: 1fr; }
+  .manifest-grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body>
+<div class="launch-splash" id="launchSplash" aria-hidden="true">
+  <div class="splash-prism"></div>
+  <div class="splash-brand">CHM STUDIO</div>
+</div>
+
+<div class="desktop-workbench" id="app">
+  <aside class="sidebar" aria-label="主导航">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#0F766E" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5"/><path d="M12 12v9"/><path d="m8.5 5.2 8 4.5"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">Chm Studio</div>
+        <div class="brand-sub">LOCAL PACKAGE WORKBENCH</div>
+      </div>
+    </div>
+    <div>
+      <div class="nav-section-label">工作区</div>
+      <nav class="nav-list">
+        <button class="nav-item active tap-target" type="button" data-view="workbench">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4z"/><path d="M4 9h16"/><path d="M8 13h8"/></svg>
+          构建工作台
+        </button>
+        <button class="nav-item tap-target" type="button" data-view="help">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 4.3 1.8c-.9.7-1.9 1.2-1.9 2.5"/><path d="M12 17.2h.01"/></svg>
+          使用说明
+        </button>
+      </nav>
+    </div>
+    <div class="sidebar-foot">
+      本地优先<br />
+      包数据只在本机处理
+      <div style="margin-top: 10px; color: var(--ink-secondary);">v<span id="appVersion">0.1.0</span></div>
+    </div>
+  </aside>
+
+  <div class="workspace">
+    <header class="topbar">
+      <div class="topbar-title">
+        <div>
+          <h1 id="pageTitle">构建工作台</h1>
+          <div class="topbar-sub">chm.json 校验 · ZIP 打包 · 包内容检查</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <div class="status-pill" id="servicePill"><span class="status-dot" id="serviceDot"></span><span id="serviceText">连接本地服务</span></div>
+        <button class="icon-btn pressable tap-target" id="themeBtn" type="button" aria-label="切换暗夜模式">
+          <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+          <span id="themeLabel">暗夜</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="main-scroll scroll-contain">
+      <section class="workbench-panel" id="workbenchPanel">
+        <div class="content-head">
+          <div>
+            <div class="eyebrow">PACKAGE WORKBENCH</div>
+            <h2>把目录，收进一个干净的包。</h2>
+            <p>先验证清单，再生成 .chm，最后检查包里的每一份文件。</p>
+          </div>
+        </div>
+
+        <div class="workbench-grid">
+          <div class="column-left">
+            <article class="prism-glass-card hero-card">
+              <div class="prism-glass-inner card-inner">
+                <div class="card-head">
+                  <div>
+                    <div class="card-kicker">STEP 01</div>
+                    <div class="card-title">选择包目录</div>
+                  </div>
+                  <div class="card-note">支持相对路径或绝对路径</div>
+                </div>
+                <div class="field-row">
+                  <div>
+                    <label class="field-label" for="dirInput" id="dirLabel">包目录</label>
+                    <div class="field-with-button">
+                      <input class="field selectable-body" id="dirInput" type="text" value="examples/hello-package" spellcheck="false" autocomplete="off" />
+                      <button class="btn-secondary browse-button pressable tap-target" id="browseBtn" type="button" title="从资源管理器选择目录">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.5h6l2 2h9v9.5h-17z"/><path d="M3.5 10.5h17"/></svg>
+                        选择目录
+                      </button>
+                    </div>
+                    <div class="field-help" id="dirHelp">包含 chm.json 的文件夹。检查模式下也可以填一个 .chm 文件路径。</div>
+                  </div>
+                  <div>
+                    <label class="field-label" for="outInput">输出 .chm 路径（打包时使用）</label>
+                    <input class="field selectable-body" id="outInput" type="text" value="hello-package.chm" spellcheck="false" autocomplete="off" />
+                    <div class="field-help">留空时会写到包目录同级：包目录名 + .chm。</div>
+                  </div>
+                </div>
+                <div class="segmented" id="modeTabs" role="tablist" aria-label="操作模式">
+                  <span class="water-thumb" id="waterThumb" aria-hidden="true"></span>
+                  <button class="seg-btn active" type="button" role="tab" aria-selected="true" data-mode="validate">验证清单</button>
+                  <button class="seg-btn" type="button" role="tab" aria-selected="false" data-mode="pack">打包 .chm</button>
+                  <button class="seg-btn" type="button" role="tab" aria-selected="false" data-mode="inspect">检查包</button>
+                </div>
+                <div class="action-row">
+                  <button class="btn-primary pressable tap-target" id="runBtn" type="button">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13"/><path d="m13 6 6 6-6 6"/></svg>
+                    <span id="runLabel">验证清单</span>
+                  </button>
+                  <button class="btn-secondary pressable tap-target" id="exampleBtn" type="button">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5 12 3l8 3.5v11L12 21l-8-3.5z"/><path d="M4 6.5 12 10l8-3.5"/><path d="M12 10v11"/></svg>
+                    载入示例包
+                  </button>
+                </div>
+              </div>
+            </article>
+
+            <article class="prism-glass-card">
+              <div class="prism-glass-inner card-inner">
+                <div class="card-head">
+                  <div>
+                    <div class="card-kicker">RESULT</div>
+                    <div class="card-title">最近结果</div>
+                  </div>
+                  <div class="card-note" id="resultHint">等待一次操作</div>
+                </div>
+                <div class="result-banner" id="resultBanner">
+                  <svg class="result-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2.5 2"/></svg>
+                  <div class="result-text" id="resultText">还没有结果。验证清单、打包或检查包之后，这里会显示真实输出。</div>
+                </div>
+                <div class="manifest-grid" id="manifestGrid">
+                  <div class="meta-tile"><div class="meta-label">包名</div><div class="meta-value" id="metaName">未读取</div></div>
+                  <div class="meta-tile"><div class="meta-label">版本</div><div class="meta-value" id="metaVersion">未读取</div></div>
+                  <div class="meta-tile"><div class="meta-label">导入名</div><div class="meta-value" id="metaImport">未读取</div></div>
+                  <div class="meta-tile"><div class="meta-label">入口</div><div class="meta-value" id="metaMain">未读取</div></div>
+                </div>
+                <div class="card-head" style="margin-top: 4px; margin-bottom: 10px;">
+                  <div class="card-title" style="font-size: 13px;">包内文件</div>
+                  <div class="card-note" id="entryHint">点击任意一行查看详情</div>
+                </div>
+                <div class="entry-list" id="entryList">
+                  <div class="empty-state">还没有文件清单。<br />点击“验证清单”或“打包 .chm”开始。</div>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <aside class="column-right">
+            <article class="prism-glass-card hero-emerald" id="statusCard">
+              <div class="prism-glass-inner card-inner">
+                <div class="card-head">
+                  <div>
+                    <div class="card-kicker">PACKAGE STATE</div>
+                    <div class="card-title" id="statusTitle">等待操作</div>
+                  </div>
+                  <div class="status-hero-top">
+                    <div class="wave-cup" aria-hidden="true">
+                      <svg viewBox="0 0 80 100" preserveAspectRatio="none">
+                        <path class="wave-back meniscus" d="M0 72 Q20 62 40 72 T80 72 V100 H0 Z"></path>
+                        <path class="wave-front meniscus" d="M0 78 Q20 68 40 78 T80 78 V100 H0 Z"></path>
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+                <div class="status-hero-top">
+                  <div>
+                    <div class="status-hero-value odometer" id="statusBig">0</div>
+                    <div class="status-hero-sub" id="statusSub">份文件已列入清单</div>
+                  </div>
+                  <div class="status-stats">
+                    <div class="status-number" id="statusSize">0 B</div>
+                    <div class="status-number-label">包体积</div>
+                  </div>
+                </div>
+                <div class="status-hero-top" style="margin-top: 14px;">
+                  <div class="done-stamp" id="doneStamp">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
+                    <span id="doneStampText">完成于</span>
+                  </div>
+                  <div class="card-note" id="statusPillText">本地运行</div>
+                </div>
+              </div>
+            </article>
+
+            <article class="prism-glass-card">
+              <div class="prism-glass-inner card-inner">
+                <div class="card-head">
+                  <div>
+                    <div class="card-kicker">ACTIVITY</div>
+                    <div class="card-title">操作记录</div>
+                  </div>
+                </div>
+                <div class="log-list scroll-contain" id="logList">
+                  <div class="log-row"><span class="log-time">--:--</span><span class="log-msg">等待第一次操作</span></div>
+                </div>
+              </div>
+            </article>
+
+            <article class="prism-glass-card">
+              <div class="prism-glass-inner card-inner">
+                <div class="card-head">
+                  <div>
+                    <div class="card-kicker">PACKAGE FORMAT</div>
+                    <div class="card-title">包里有什么</div>
+                  </div>
+                </div>
+                <div class="facts-list">
+                  <div class="fact-row"><span>清单</span><span>根目录 chm.json</span></div>
+                  <div class="fact-row"><span>归档</span><span>ZIP · store + CRC32</span></div>
+                  <div class="fact-row"><span>校验</span><span>SHA-256 摘要</span></div>
+                  <div class="fact-row"><span>入口</span><span>main 指定的模块文件</span></div>
+                </div>
+              </div>
+            </article>
+          </aside>
+        </div>
+        <div class="footer-note">Chm Studio · 由 Chronospp 构建的本地工具</div>
+      </section>
+
+      <section class="help-panel" id="helpPanel">
+        <div class="content-head">
+          <div>
+            <div class="eyebrow">GUIDE</div>
+            <h2>三步，做出一个可以安装的包。</h2>
+            <p>Chm Studio 只读写你指定的目录，所有处理都在这台电脑上完成。</p>
+          </div>
+        </div>
+        <div class="help-grid">
+          <div class="help-step">
+            <div class="help-step-index">01 · MANIFEST</div>
+            <h3>准备 chm.json</h3>
+            <p>在包目录根放一份 chm.json，声明 name、import、version、main、requires 和 descriptions。main 可以是一个文件或文件数组。</p>
+          </div>
+          <div class="help-step">
+            <div class="help-step-index">02 · PACK</div>
+            <h3>验证并打包</h3>
+            <p>先点“验证清单”检查入口和说明文件是否存在，再点“打包 .chm”生成 ZIP store 格式的包，并得到 SHA-256 摘要。</p>
+          </div>
+          <div class="help-step">
+            <div class="help-step-index">03 · INSPECT</div>
+            <h3>检查包内容</h3>
+            <p>把路径改成生成的 .chm 文件，再点“检查包”，可以读取中央目录、文件大小、CRC32 和包内清单。</p>
+          </div>
+        </div>
+        <div class="footer-note">Chm Studio · 由 Chronospp 构建的本地工具</div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="detailShell" id="detailShell" aria-hidden="true">
+  <div class="detail-inner-content">
+    <div class="detail-head">
+      <div>
+        <div class="detail-kicker">FILE DETAIL</div>
+        <div class="detail-title" id="detailTitle">文件</div>
+      </div>
+      <button class="detail-close pressable tap-target" id="detailClose" type="button" aria-label="关闭详情">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="detail-body" id="detailBody"></div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const state = {
+  mode: "validate",
+  manifest: null,
+  entries: [],
+  lastOutput: null,
+  busy: false,
+  detailSource: null,
+};
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function nowTime() {
+  return new Date().toLocaleTimeString("zh-CN", { hour12: false, hour: "2-digit", minute: "2-digit" });
+}
+function fmtBytes(n) {
+  const v = Number(n) || 0;
+  if (v < 1024) return v + " B";
+  if (v < 1024 * 1024) return (v / 1024).toFixed(1) + " KB";
+  return (v / (1024 * 1024)).toFixed(1) + " MB";
+}
+function svgIcon(kind) {
+  if (kind === "archive") return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v14H4z"/><path d="M4 9h16"/><path d="M10 12h4"/></svg>';
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h4"/></svg>';
+}
+function setService(ok, text) {
+  $("serviceDot").className = "status-dot" + (ok ? "" : " warn");
+  $("serviceText").textContent = text;
+}
+function log(message, kind) {
+  const list = $("logList");
+  const empty = list.querySelector(".log-row .log-time") && list.querySelector(".log-msg") && list.querySelector(".log-msg").textContent === "等待第一次操作";
+  if (empty) list.innerHTML = "";
+  const row = document.createElement("div");
+  row.className = "log-row" + (kind ? " " + kind : "");
+  const time = document.createElement("span");
+  time.className = "log-time";
+  time.textContent = nowTime();
+  const msg = document.createElement("span");
+  msg.className = "log-msg";
+  msg.textContent = message;
+  row.append(time, msg);
+  list.prepend(row);
+  while (list.children.length > 7) list.lastElementChild.remove();
+}
+function setBanner(kind, text) {
+  const banner = $("resultBanner");
+  banner.className = "result-banner" + (kind ? " " + kind : "");
+  $("resultText").innerHTML = text;
+}
+function setStatus(title, sub) {
+  $("statusTitle").textContent = title;
+  $("statusSub").textContent = sub;
+}
+function renderManifest(mf) {
+  state.manifest = mf;
+  if (!mf) {
+    $("metaName").textContent = "未读取";
+    $("metaVersion").textContent = "未读取";
+    $("metaImport").textContent = "未读取";
+    $("metaMain").textContent = "未读取";
+    return;
+  }
+  $("metaName").textContent = mf.name || "未命名";
+  $("metaVersion").textContent = Array.isArray(mf.version) ? mf.version.join(".") : (mf.version || "0.0.0");
+  $("metaImport").textContent = mf.import || "未声明";
+  $("metaMain").textContent = Array.isArray(mf.main) ? mf.main.join(" · ") : (mf.main || "未声明");
+}
+function renderEntries(entries, hint) {
+  state.entries = entries || [];
+  const list = $("entryList");
+  list.innerHTML = "";
+  if (!state.entries.length) {
+    list.innerHTML = '<div class="empty-state">还没有文件清单。<br />点击“验证清单”或“打包 .chm”开始。</div>';
+    return;
+  }
+  $("entryHint").textContent = hint || "点击任意一行查看详情";
+  state.entries.forEach((entry) => {
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "entry-row pressable";
+    const main = document.createElement("span");
+    main.className = "entry-main";
+    const icon = document.createElement("span");
+    icon.className = "entry-icon";
+    icon.innerHTML = svgIcon(entry.kind || "file");
+    const text = document.createElement("span");
+    const name = document.createElement("span");
+    name.className = "entry-name";
+    name.textContent = entry.name;
+    const meta = document.createElement("span");
+    meta.className = "entry-meta";
+    meta.textContent = entry.meta || "包内文件";
+    text.append(name, meta);
+    main.append(icon, text);
+    const side = document.createElement("span");
+    side.className = "entry-side";
+    side.textContent = entry.side || "查看";
+    row.append(main, side);
+    row.addEventListener("click", () => openDetail(entry, row));
+    list.appendChild(row);
+  });
+}
+function renderEntriesFromFiles(files) {
+  renderEntries((files || []).map((name) => ({
+    name,
+    kind: name.endsWith(".chm") ? "archive" : "file",
+    meta: "已列入清单",
+    side: "详情",
+    size: null,
+  })), "点击任意一行查看详情");
+}
+function updateStatus(count, size) {
+  $("statusBig").textContent = String(count);
+  $("statusSize").textContent = fmtBytes(size || 0);
+  $("entryHint").textContent = count ? "点击任意一行查看详情" : "还没有文件";
+}
+function markDone() {
+  const stamp = $("doneStamp");
+  $("doneStampText").textContent = "完成于 " + nowTime();
+  stamp.classList.remove("show");
+  void stamp.offsetWidth;
+  stamp.classList.add("show");
+  const card = $("statusCard");
+  card.querySelectorAll(".sparkle").forEach((s) => s.remove());
+  if (!reducedMotion) {
+    for (let i = 0; i < 7; i++) {
+      const dot = document.createElement("span");
+      dot.className = "sparkle";
+      const angle = (Math.PI * 2 * i) / 7;
+      dot.style.left = "calc(50% + " + Math.cos(angle) * 42 + "px)";
+      dot.style.top = "calc(50% + " + Math.sin(angle) * 26 + "px)";
+      dot.style.setProperty("--sx", Math.cos(angle) * 34 + "px");
+      dot.style.setProperty("--sy", Math.sin(angle) * 26 + "px");
+      card.appendChild(dot);
+      setTimeout(() => dot.remove(), 820);
+    }
+  }
+}
+function moveThumb(button, animate = true) {
+  const thumb = $("waterThumb");
+  const parent = $("modeTabs");
+  if (!button || !thumb || !parent) return;
+  const pRect = parent.getBoundingClientRect();
+  const bRect = button.getBoundingClientRect();
+  const target = bRect.left - pRect.left;
+  const width = bRect.width;
+  thumb.style.width = width + "px";
+  if (!animate || reducedMotion) {
+    thumb.style.transform = "translate3d(" + target + "px, 0, 0) scaleX(1) scaleY(1)";
+    return;
+  }
+  const start = parseFloat((thumb.dataset.x || "0"));
+  const t0 = performance.now();
+  const dur = 210;
+  function tick(now) {
+    const t = Math.min(1, (now - t0) / dur);
+    const e = 1 - Math.pow(1 - t, 3);
+    const x = start + (target - start) * e;
+    const velocity = (target - start) * (1 - e) / Math.max(0.05, dur / 1000);
+    const stretch = 1 + Math.min(0.16, Math.abs(velocity) * 0.00006);
+    const squash = 1 / Math.sqrt(stretch);
+    thumb.style.transform = "translate3d(" + x.toFixed(2) + "px, 0, 0) scaleX(" + stretch.toFixed(3) + ") scaleY(" + squash.toFixed(3) + ")";
+    if (t < 1) requestAnimationFrame(tick);
+    else thumb.style.transform = "translate3d(" + target + "px, 0, 0) scaleX(1) scaleY(1)";
+  }
+  thumb.dataset.x = target;
+  requestAnimationFrame(tick);
+}
+function setMode(mode) {
+  state.mode = mode;
+  const labels = { validate: "验证清单", pack: "打包 .chm", inspect: "检查包" };
+  const hints = {
+    validate: "包含 chm.json 的文件夹。验证 name、import、version、main、requires 和 descriptions。",
+    pack: "包含 chm.json 的文件夹。打包会把目录内文件写成 ZIP store 格式的 .chm。",
+    inspect: "可以填包目录，也可以填生成的 .chm 文件路径。检查会读取清单和 ZIP 中央目录。",
+  };
+  document.querySelectorAll(".seg-btn").forEach((b) => {
+    const on = b.dataset.mode === mode;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-selected", on ? "true" : "false");
+    if (on) moveThumb(b);
+  });
+  $("runLabel").textContent = labels[mode];
+  $("dirHelp").textContent = hints[mode];
+  $("dirLabel").textContent = mode === "inspect" ? "包目录或 .chm 路径" : "包目录";
+}
+function launchDroplet(fromEl, toEl, done) {
+  if (!fromEl || !toEl || reducedMotion) { if (done) done(); return; }
+  const a = fromEl.getBoundingClientRect();
+  const b = toEl.getBoundingClientRect();
+  const sx = a.left + a.width / 2, sy = a.top + a.height / 2;
+  const ex = b.left + b.width / 2, ey = b.top + b.height / 2;
+  const dot = document.createElement("div");
+  dot.className = "flight-drop";
+  document.body.appendChild(dot);
+  const t0 = performance.now();
+  const dur = 420;
+  function tick(now) {
+    const t = Math.min(1, (now - t0) / dur);
+    const e = t * t * (3 - 2 * t);
+    const x = sx + (ex - sx) * e;
+    const y = sy + (ey - sy) * e - Math.sin(t * Math.PI) * 84; // parabola flight path
+    const s = 1 + Math.sin(t * Math.PI) * 0.42;
+    dot.style.transform = "translate3d(" + (x - 8) + "px, " + (y - 8) + "px, 0) scale(" + s.toFixed(3) + ")";
+    if (t < 1) requestAnimationFrame(tick);
+    else { dot.remove(); if (done) done(); }
+  }
+  requestAnimationFrame(tick);
+}
+function openDetail(entry, row) {
+  const shell = $("detailShell");
+  const from = row.getBoundingClientRect();
+  const to = shell.getBoundingClientRect();
+  const dx = from.left - to.left, dy = from.top - to.top;
+  const sx = from.width / Math.max(1, to.width), sy = from.height / Math.max(1, to.height);
+  state.detailSource = row;
+  row.classList.add("source-row-ghost-out");
+  $("detailTitle").textContent = entry.name;
+  const body = $("detailBody");
+  body.innerHTML = "";
+  const lines = [
+    ["类型", entry.kind === "archive" ? "归档包" : "包内文件"],
+    ["大小", entry.size == null ? "由目录扫描得到" : fmtBytes(entry.size)],
+    ["CRC32", entry.crc32 == null ? "目录模式下不计算" : String(entry.crc32)],
+    ["压缩方式", entry.method == null ? "store（0）" : (entry.method === 0 ? "store（0）" : String(entry.method))],
+    ["状态", "已由 Chm Studio 读取"],
+  ];
+  lines.forEach(([k, v]) => {
+    const line = document.createElement("div");
+    line.className = "detail-line";
+    const kk = document.createElement("span"); kk.textContent = k;
+    const vv = document.createElement("span"); vv.textContent = v;
+    line.append(kk, vv);
+    body.appendChild(line);
+  });
+  shell.style.transition = "none";
+  shell.style.transformOrigin = "top left";
+  shell.style.transform = "translate3d(" + dx + "px, " + dy + "px, 0) scale(" + sx + ", " + sy + ")";
+  shell.style.visibility = "visible";
+  shell.getBoundingClientRect();
+  shell.style.transition = "transform 210ms cubic-bezier(0.22, 1, 0.36, 1)";
+  shell.style.transform = "translate3d(0, 0, 0) scale(1, 1)";
+  shell.classList.add("is-open");
+  shell.setAttribute("aria-hidden", "false");
+}
+function closeDetail() {
+  const shell = $("detailShell");
+  const row = state.detailSource;
+  shell.classList.remove("is-open");
+  shell.setAttribute("aria-hidden", "true");
+  if (row && row.isConnected) {
+    const from = row.getBoundingClientRect();
+    const to = shell.getBoundingClientRect();
+    const dx = from.left - to.left, dy = from.top - to.top;
+    const sx = from.width / Math.max(1, to.width), sy = from.height / Math.max(1, to.height);
+    shell.style.transition = "transform 210ms cubic-bezier(0.22, 1, 0.36, 1)";
+    shell.style.transform = "translate3d(" + dx + "px, " + dy + "px, 0) scale(" + sx + ", " + sy + ")";
+  }
+  setTimeout(() => {
+    shell.style.visibility = "hidden";
+    if (row && row.isConnected) row.classList.remove("source-row-ghost-out");
+    state.detailSource = null;
+  }, 220);
+}
+async function postJson(path, payload) {
+  const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  return await res.json();
+}
+function errorsText(data) {
+  if (data && Array.isArray(data.errors) && data.errors.length) return data.errors.join("；");
+  return (data && data.error) || "操作失败";
+}
+async function runAction(forceMode) {
+  if (state.busy) return;
+  const mode = forceMode || state.mode;
+  const dir = $("dirInput").value.trim();
+  const out = $("outInput").value.trim();
+  if (!dir) {
+    setBanner("error", "请先填写包目录。");
+    return;
+  }
+  state.busy = true;
+  $("runBtn").disabled = true;
+  $("runBtn").querySelector("span").textContent = "处理中...";
+  setBanner("", "正在调用本地 Chronospp 服务...");
+  $("resultHint").textContent = "正在处理";
+  try {
+    if (mode === "validate") {
+      const data = await postJson("/api/validate", { dir });
+      if (data.ok) {
+        renderManifest(data.manifest);
+        renderEntriesFromFiles(data.files);
+        updateStatus((data.files || []).length, 0);
+        setStatus("清单已通过", (data.files || []).length + " 份文件已列入清单");
+        setBanner("ok", "<strong>验证通过</strong> · " + (data.manifest.name || "") + " " + (data.manifest.version || ""));
+        $("resultHint").textContent = "验证通过";
+        log("验证通过：" + data.manifest.name + " " + data.manifest.version, "ok");
+        markDone();
+      } else {
+        setBanner("error", "<strong>验证失败</strong> · " + errorsText(data));
+        $("resultHint").textContent = "验证失败";
+        setStatus("清单有问题", "先修复错误，再打包");
+        log("验证失败：" + errorsText(data), "error");
+      }
+    } else if (mode === "pack") {
+      launchDroplet($("runBtn"), $("statusCard"));
+      const data = await postJson("/api/pack", { dir, out });
+      if (data.ok) {
+        state.lastOutput = data.output;
+        renderManifest(state.manifest);
+        renderEntries((data.files || []).map((name) => ({ name, kind: "file", meta: "已写入 .chm", side: "详情", size: null })));
+        updateStatus(data.entries || 0, data.bytes || 0);
+        setStatus("打包完成", data.entries + " 份文件已写入 .chm");
+        setBanner("ok", "<strong>打包成功</strong> · " + data.bytes + " 字节 · SHA-256 " + data.sha256);
+        $("resultHint").textContent = "打包完成";
+        log("打包完成：" + data.output, "ok");
+        markDone();
+      } else {
+        setBanner("error", "<strong>打包失败</strong> · " + errorsText(data));
+        $("resultHint").textContent = "打包失败";
+        log("打包失败：" + errorsText(data), "error");
+      }
+    } else {
+      const data = await postJson("/api/inspect", { path: dir });
+      if (data.ok) {
+        if (data.manifest) renderManifest(data.manifest);
+        const entries = (data.entries || []).map((e) => ({
+          name: e.name,
+          kind: e.name.endsWith(".chm") ? "archive" : "file",
+          size: e.size,
+          crc32: e.crc32,
+          method: e.method,
+          meta: fmtBytes(e.size) + " · " + (e.method === 0 ? "store" : "method " + e.method),
+          side: "详情",
+        }));
+        if (data.kind === "directory") {
+          renderEntriesFromFiles(data.files);
+          updateStatus((data.files || []).length, 0);
+          setStatus("目录已检查", (data.files || []).length + " 份文件");
+        } else {
+          renderEntries(entries);
+          updateStatus(entries.length, data.bytes || 0);
+          setStatus("包已检查", entries.length + " 个归档条目");
+        }
+        setBanner("ok", "<strong>检查完成</strong> · " + (data.kind === "archive" ? "ZIP 中央目录读取成功" : "目录清单读取成功") + (data.sha256 ? " · SHA-256 " + data.sha256 : ""));
+        $("resultHint").textContent = "检查完成";
+        log("检查完成：" + (data.path || dir), "ok");
+        markDone();
+      } else {
+        setBanner("error", "<strong>检查失败</strong> · " + errorsText(data));
+        $("resultHint").textContent = "检查失败";
+        log("检查失败：" + errorsText(data), "error");
+      }
+    }
+  } catch (e) {
+    setBanner("error", "<strong>服务连接失败</strong> · " + String(e));
+    $("resultHint").textContent = "连接失败";
+    log("连接失败：" + String(e), "error");
+  } finally {
+    state.busy = false;
+    $("runBtn").disabled = false;
+    $("runBtn").querySelector("span").textContent = { validate: "验证清单", pack: "打包 .chm", inspect: "检查包" }[state.mode];
+  }
+}
+async function checkHealth() {
+  try {
+    const res = await fetch("/api/health");
+    const data = await res.json();
+    setService(!!data.ok, data.ok ? "本地服务在线" : "服务状态未知");
+    if (data.version) $("appVersion").textContent = data.version;
+    log("服务已连接：chm-studio " + (data.version || ""), "ok");
+  } catch (e) {
+    setService(false, "本地服务未连接");
+    log("无法连接本地服务", "error");
+  }
+}
+function initTheme() {
+  const saved = localStorage.getItem("chm-studio-theme");
+  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const dark = saved ? saved === "dark" : prefersDark;
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  $("themeLabel").textContent = dark ? "日光" : "暗夜";
+  $("themeBtn").addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem("chm-studio-theme", next);
+    $("themeLabel").textContent = next === "dark" ? "日光" : "暗夜";
+  });
+}
+function initTabs() {
+  document.querySelectorAll(".seg-btn").forEach((btn) => {
+    btn.addEventListener("click", () => setMode(btn.dataset.mode));
+  });
+  setMode("validate");
+  window.addEventListener("resize", () => {
+    const active = document.querySelector(".seg-btn.active");
+    if (active) moveThumb(active, false);
+  });
+}
+function initNav() {
+  document.querySelectorAll(".nav-item").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const view = btn.dataset.view;
+      document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b === btn));
+      $("workbenchPanel").classList.toggle("hidden", view !== "workbench");
+      $("helpPanel").classList.toggle("show", view === "help");
+      $("pageTitle").textContent = view === "help" ? "使用说明" : "构建工作台";
+    });
+  });
+}
+function initSplash() {
+  const splash = $("launchSplash");
+  const delay = reducedMotion ? 120 : 860;
+  setTimeout(() => splash.classList.add("is-gone"), delay);
+}
+function pickFolder() {
+  if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.postMessage({ type: "pickFolder" });
+    setBanner("", "正在打开资源管理器...");
+    return;
+  }
+  setBanner("error", "浏览器模式无法取得资源管理器选中的完整路径；请使用原生 ChmStudio.exe 窗口，或手动输入目录。");
+  log("当前不是原生窗口，无法打开资源管理器选择器", "error");
+}
+document.addEventListener("DOMContentLoaded", async () => {
+  initSplash();
+  initTheme();
+  initTabs();
+  initNav();
+  $("browseBtn").addEventListener("click", pickFolder);
+  if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.addEventListener("message", (event) => {
+      const data = event.data;
+      if (!data || data.type !== "pickFolderResult") return;
+      if (data.canceled || !data.path) {
+        setBanner("", "已取消选择目录。");
+        return;
+      }
+      $("dirInput").value = data.path;
+      setBanner("", "已选择目录：" + data.path);
+      log("已从资源管理器选择目录：" + data.path, "ok");
+    });
+  }
+  $("runBtn").addEventListener("click", () => runAction());
+  $("exampleBtn").addEventListener("click", () => {
+    $("dirInput").value = "examples/hello-package";
+    $("outInput").value = "hello-package.chm";
+    setBanner("", "已载入示例包目录，点击“验证清单”开始。");
+    log("已载入示例包目录");
+  });
+  $("detailClose").addEventListener("click", closeDetail);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDetail(); });
+  await checkHealth();
+  await runAction("validate");
+});
+</script>
+</body>
+</html>
