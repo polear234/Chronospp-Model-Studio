@@ -69,11 +69,11 @@ try {
   assert(v.files.includes("chm.json") && v.files.includes("index.chpp"), "file list missing entries");
 
   const p = await post("/api/pack", { dir: "examples/hello-package", out: outFile });
-  assert(p.ok && p.entries === 3 && p.bytes > 0 && p.sha256.length === 64, "pack failed: " + JSON.stringify(p));
+  assert(p.ok && p.entries === v.files.length && p.bytes > 0 && p.sha256.length === 64, "pack failed: " + JSON.stringify(p));
   assert(fs.existsSync(outFile), "pack output missing");
 
   const i = await post("/api/inspect", { path: outFile });
-  assert(i.ok && i.kind === "archive" && i.entries.length === 3, "inspect failed: " + JSON.stringify(i));
+  assert(i.ok && i.kind === "archive" && i.entries.length === v.files.length, "inspect failed: " + JSON.stringify(i));
   assert(i.manifest && i.manifest.name === "hello-package", "inspect manifest mismatch");
   assert(i.sha256 === p.sha256, "inspect sha256 mismatch");
 
