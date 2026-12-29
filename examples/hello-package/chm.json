@@ -1,0 +1,10 @@
+{
+  "name": "hello-package",
+  "import": "hello",
+  "version": [0, 1, 0],
+  "description": "A tiny Chronospp package used to test chm-studio.",
+  "author": "Chronospp",
+  "main": "index.chpp",
+  "requires": [],
+  "descriptions": ["README.md"]
+}

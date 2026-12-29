@@ -1,0 +1,4 @@
+// hello-package —— chm-studio 的测试包
+fn hello() {
+    return "hello from hello-package"
+}
