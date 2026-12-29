@@ -3,3 +3,4 @@ tests/tmp/
 tests/tmp-*/
 *.log
 *.chm
+examples/hello-package/index.json
