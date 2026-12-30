@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="Chronospp Model Studio" Language="1033" Codepage="936" Version="$(var.version)" Manufacturer="Chronospp Contributors" UpgradeCode="C5D35FBB-4321-4CD8-88DE-B80382B9906D">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Chronospp Model Studio is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <UIRef Id="WixUI_Minimal" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="Chronospp Model Studio has been installed successfully.&#xD;&#xA;&#xD;&#xA;Open a new terminal and type: chm-studio" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.license)" />
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLDIR" Name="Chronospp Model Studio">
+          <Component Id="MainExe" Guid="*" Win64="yes">
+            <File Id="MainExeFile" Source="$(var.source)" Name="chm-studio.exe" KeyPath="yes" />
+            <Environment Id="PathEnv" Name="PATH" Value="[INSTALLDIR]" Permanent="no" Part="last" Action="set" System="yes" />
+          <Environment Id="UiEnv" Name="CHM_STUDIO_UI" Value="[INSTALLDIR]ui" Permanent="no" Part="last" Action="set" System="yes" />
+          </Component>
+          <Component Id="Docs" Guid="*" Win64="yes">
+        <File Id="Doc_README_md" Source="README.md" KeyPath="yes" />
+        <File Id="Doc_CHANGELOG_md" Source="CHANGELOG.md" />
+        <File Id="Doc_LICENSE" Source="LICENSE" />
+        <File Id="Doc_ChmStudio_exe" Source="ChmStudio.exe" />
+        <File Id="Doc_Microsoft_Web_WebView2_Core_dll" Source="Microsoft.Web.WebView2.Core.dll" />
+        <File Id="Doc_Microsoft_Web_WebView2_WinForms_dll" Source="Microsoft.Web.WebView2.WinForms.dll" />
+        <File Id="Doc_WebView2Loader_dll" Source="WebView2Loader.dll" />
+        <File Id="Doc_chm_studio_window_ps1" Source="chm-studio-window.ps1" />
+        <File Id="Doc_chm_studio_window_cmd" Source="chm-studio-window.cmd" />
+          </Component>
+<Directory Id="D_ui" Name="ui">
+  <Component Id="C_ui" Guid="*" Win64="yes">
+    <File Id="F_ui_index_html" Source="ui\index.html" Name="index.html" KeyPath="yes" />
+  </Component>
+<Directory Id="D_ui_apple" Name="apple">
+  <Component Id="C_ui_apple" Guid="*" Win64="yes">
+    <File Id="F_ui_apple_index_html" Source="ui\apple\index.html" Name="index.html" KeyPath="yes" />
+  </Component>
+</Directory>
+</Directory>
+<Directory Id="D_examples" Name="examples">
+<Directory Id="D_examples_hello_package" Name="hello-package">
+  <Component Id="C_examples_hello_package" Guid="*" Win64="yes">
+    <File Id="F_examples_hello_package_README_md" Source="examples\hello-package\README.md" Name="README.md" KeyPath="yes" />
+    <File Id="F_examples_hello_package_chm_json" Source="examples\hello-package\chm.json" Name="chm.json" />
+    <File Id="F_examples_hello_package_index_chpp" Source="examples\hello-package\index.chpp" Name="index.chpp" />
+    <File Id="F_examples_hello_package_index_json" Source="examples\hello-package\index.json" Name="index.json" />
+  </Component>
+</Directory>
+</Directory>
+        </Directory>
+      </Directory>
+    </Directory>
+    <Feature Id="MainFeature" Title="Chronospp Model Studio" Level="1">
+      <ComponentRef Id="MainExe" />
+      <ComponentRef Id="Docs" />
+      <ComponentRef Id="C_ui" />
+      <ComponentRef Id="C_ui_apple" />
+      <ComponentRef Id="C_examples_hello_package" />
+    </Feature>
+  </Product>
+</Wix>
