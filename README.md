@@ -65,6 +65,14 @@ Chronospp Model Studio 是 Chronospp 脚本语言的 `.chm` 包工作台。它�
 
 原生窗口需要系统已安装 WebView2 Runtime；服务默认监听 `http://localhost:8787`。
 
+### 安装包（Releases）
+
+每个版本同时发布：
+
+- Windows：`chm-studio-<版本>-windows-amd64.msi`，安装到 `Program Files\Chronospp Model Studio`，自动把安装目录加入系统 PATH，并包含 `ChmStudio.exe`、WebView2 DLL、两套 UI 与示例；另提供 portable `.zip` 和独立 `chm-studio.exe`。
+- Linux：`chm-studio_<版本>_amd64.deb` / `_arm64.deb`，启动脚本安装到 `/usr/local/bin/chm-studio`，二进制在 `/usr/local/lib/chm-studio`，UI 在 `/usr/share/chm-studio/ui`；另提供 linux `.tar.gz`。Linux 版通过浏览器打开本地工作台（默认 <http://localhost:8787>），WebView2 原生窗口仅 Windows。
+- 发布由 GitHub Actions 在 tag 推送时构建，并在 Windows/Linux 上分别跑 CBE 与解释器 smoke。
+
 ### 从源码运行
 
 先安装 [Chronospp](https://github.com/polear234/chronospp) 的 `chpp`，然后在仓库目录执行：
@@ -150,7 +158,7 @@ CHM_STUDIO_MODE=interpreter node tests/smoke.mjs
 - 默认版与 Apple Design 版 UI 均已接入 `init` / `index`，两套界面共用同一组 API；Apple 版的分段控件在窄屏下自动缩小字号。
 - `chm.json` 的 `requires` 目前只校验依赖包名；版本约束由 `chm-store` 在安装时求值。
 - CLI 在 Windows 上通过 `GetCommandLineA` 读取参数，Unix 上读取 `/proc/self/cmdline`；解释器下使用 `CHM_STUDIO_ARGS`。`index` 即使发现坏包也会写出索引文件，但会以非零状态退出并在输出中列出错误。
-- 预编译的 Windows 文件随仓库提供；其他平台需要自行编译 `chpp` 与 `chm-studio.exe`。
+- Releases 提供 Windows amd64 与 Linux amd64/arm64 构建；macOS 仍需自行编译 `chpp` 与 `chm-studio`。
 
 ## License
 

@@ -2,6 +2,7 @@
 
 ## 0.6.0
 
+- 发布流水线：新增 GitHub Actions Release 工作流，tag 推送时构建 Windows amd64 可执行文件与 MSI（安装到 Program Files，自动把安装目录加入系统 PATH，并安装 `ChmStudio.exe`、WebView2 DLL、两套 UI 与示例）、Linux amd64/arm64 二进制、deb（wrapper 安装到 `/usr/local/bin/chm-studio`，UI 在 `/usr/share/chm-studio/ui`）与 tar.gz；Windows/Linux 均运行 CBE 与解释器 smoke。
 - 新增 `SHA256SUMS` 摘要清单支持：`pack --sums` 与 `POST /api/pack` 的 `sums: true` 会在 `.chm` 同目录写入或更新标准 `sha256sum` 格式清单，保留其他包条目，并返回 `sums` 结果（路径、文件名、SHA-256、条目数）。
 - 新增 `verify-sums <文件.chm> [--sums-path <文件>]` CLI 与 `POST /api/verify-sums` API，校验 `.chm` 与摘要清单；缺失清单、缺少条目、SHA-256 不匹配均返回可读错误。
 - 默认版与 Apple Design 版 UI 的打包模式新增“打包时同时写入或更新同目录的 SHA256SUMS”开关，打包成功横幅会显示清单路径。
