@@ -23,7 +23,11 @@
 
 - [x] Apple Design 版 UI（`ui/apple/index.html`）接入 `init` / `index` 模式（五种模式、包名/导入名输入、索引输出路径与错误展示、窄屏分段控件适配）
 
+## 已完成（0.6.0）
+
+- [x] `SHA256SUMS` 摘要清单生成与校验：`pack --sums` / `POST /api/pack` 的 `sums` 参数写入或更新同目录清单（保留其他包条目），`verify-sums` CLI 与 `POST /api/verify-sums` 校验 `.chm` 与清单；两套 UI 的打包模式新增摘要清单开关
+
 ## 下一步
 
 - [ ] ZIP deflate 压缩写入与读取
-- [ ] 包签名/摘要清单（SHA256SUMS）
+- [ ] 包签名（非对称，`SHA256SUMS` 只是摘要清单）

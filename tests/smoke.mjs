@@ -86,18 +86,20 @@ function runCli(args) {
 try {
   const health = await waitForServer();
   assert(health.ok && health.app === "chm-studio", "health check failed: " + JSON.stringify(health));
-  assert(health.version === "0.5.0", "version mismatch: " + health.version);
+  assert(health.version === "0.6.0", "version mismatch: " + health.version);
 
   const page = await (await fetch(base + "/")).text();
   assert(page.includes("<title>Chm Studio"), "UI page not served");
   assert(page.includes("app-craft-pro") === false, "unexpected marker");
   assert(page.includes('data-mode="init"') && page.includes('data-mode="index"'), "UI missing init/index modes");
   assert(page.includes("初始化包") && page.includes("生成索引"), "UI missing init/index labels");
+  assert(page.includes('id="sumsInput"') && page.includes("SHA256SUMS"), "UI missing sums option");
   const applePage = fs.readFileSync(path.join(root, "ui/apple/index.html"), "utf8");
   assert(applePage.includes('data-mode="init"') && applePage.includes('data-mode="index"'), "Apple UI missing init/index modes");
   assert(applePage.includes('id="nameInput"') && applePage.includes('id="importInput"'), "Apple UI missing init fields");
   assert(applePage.includes("/api/init") && applePage.includes("/api/index"), "Apple UI missing init/index handlers");
   assert(applePage.includes("初始化包") && applePage.includes("生成索引"), "Apple UI missing init/index labels");
+  assert(applePage.includes('id="sumsInput"') && applePage.includes("SHA256SUMS"), "Apple UI missing sums option");
 
   const v = await post("/api/validate", { dir: "examples/hello-package" });
   assert(v.ok && v.manifest.name === "hello-package" && v.manifest.version === "0.1.0", "validate failed: " + JSON.stringify(v));
@@ -111,6 +113,23 @@ try {
   assert(i.ok && i.kind === "archive" && i.entries.length === v.files.length, "inspect failed: " + JSON.stringify(i));
   assert(i.manifest && i.manifest.name === "hello-package", "inspect manifest mismatch");
   assert(i.sha256 === p.sha256, "inspect sha256 mismatch");
+
+  const sumsPack = await post("/api/pack", { dir: "examples/hello-package", out: outFile, sums: true });
+  assert(sumsPack.ok && sumsPack.sums && sumsPack.sums.sha256 === p.sha256, "pack with sums failed: " + JSON.stringify(sumsPack));
+  const sumsFile = path.join(repoDir, "SHA256SUMS");
+  assert(fs.existsSync(sumsFile), "SHA256SUMS missing");
+  assert(fs.readFileSync(sumsFile, "utf8").includes(p.sha256 + "  hello-package.chm"), "SHA256SUMS content mismatch");
+  fs.appendFileSync(sumsFile, "a".repeat(64) + "  other.chm\n");
+  const sumsAgain = await post("/api/pack", { dir: "examples/hello-package", out: outFile, sums: true });
+  assert(sumsAgain.ok && fs.readFileSync(sumsFile, "utf8").includes("a".repeat(64) + "  other.chm"), "SHA256SUMS merge failed");
+  const verifySums = await post("/api/verify-sums", { path: outFile });
+  assert(verifySums.ok && verifySums.match === true && verifySums.actual === p.sha256, "verify-sums failed: " + JSON.stringify(verifySums));
+  const badSums = path.join(repoDir, "bad-sums");
+  fs.writeFileSync(badSums, "0".repeat(64) + "  hello-package.chm\n");
+  const verifyBad = await post("/api/verify-sums", { path: outFile, sums: badSums });
+  assert(verifyBad.ok === false && /不匹配/.test(verifyBad.error || ""), "verify-sums mismatch should fail: " + JSON.stringify(verifyBad));
+  const verifyMissing = await post("/api/verify-sums", { path: outFile, sums: path.join(repoDir, "no-such-sums") });
+  assert(verifyMissing.ok === false && /SHA256SUMS/.test(verifyMissing.error || ""), "verify-sums missing file should fail: " + JSON.stringify(verifyMissing));
 
   const init = await post("/api/init", { dir: initDir, name: "demo-package", import: "demo_pkg" });
   assert(init.ok && init.manifest.name === "demo-package" && init.manifest.import === "demo_pkg", "init failed: " + JSON.stringify(init));
@@ -144,7 +163,7 @@ try {
   const cliIndex = path.join(cliRepo, "cli-index.json");
   fs.mkdirSync(cliRepo, { recursive: true });
   let cli = runCli(["--version"]);
-  assert(cli.status === 0 && (cli.stdout || "").includes("chm-studio 0.5.0"), "CLI --version failed: " + JSON.stringify(cli));
+  assert(cli.status === 0 && (cli.stdout || "").includes("chm-studio 0.6.0"), "CLI --version failed: " + JSON.stringify(cli));
   cli = runCli(["--help"]);
   assert(cli.status === 0 && (cli.stdout || "").includes("chm-studio validate") && (cli.stdout || "").includes("CHM_STUDIO_ARGS"), "CLI --help failed: " + JSON.stringify(cli));
   cli = runCli(["validate", "examples/hello-package"]);
@@ -154,6 +173,19 @@ try {
   cli = runCli(["pack", "examples/hello-package", "--out", cliChm]);
   assert(cli.status === 0 && (cli.stdout || "").includes("已打包") && (cli.stdout || "").includes(p.sha256), "CLI pack failed: " + JSON.stringify(cli));
   assert(fs.existsSync(cliChm), "CLI pack output missing");
+  cli = runCli(["pack", "examples/hello-package", "--out", cliChm, "--sums"]);
+  assert(cli.status === 0 && (cli.stdout || "").includes("SHA256SUMS"), "CLI pack --sums failed: " + JSON.stringify(cli));
+  const cliSums = path.join(tmpRoot, "SHA256SUMS");
+  assert(fs.existsSync(cliSums), "CLI SHA256SUMS missing");
+  cli = runCli(["verify-sums", cliChm]);
+  assert(cli.status === 0 && (cli.stdout || "").includes("校验通过"), "CLI verify-sums failed: " + JSON.stringify(cli));
+  const customSums = path.join(tmpRoot, "custom-sums");
+  fs.writeFileSync(customSums, p.sha256 + "  cli-pkg.chm\n");
+  cli = runCli(["verify-sums", cliChm, "--sums-path", customSums]);
+  assert(cli.status === 0 && (cli.stdout || "").includes("校验通过"), "CLI verify-sums --sums-path failed: " + JSON.stringify(cli));
+  fs.writeFileSync(cliSums, "0".repeat(64) + "  cli-pkg.chm\n");
+  cli = runCli(["verify-sums", cliChm]);
+  assert(cli.status !== 0 && ((cli.stdout || "") + (cli.stderr || "")).includes("不匹配"), "CLI verify-sums mismatch should fail: " + JSON.stringify(cli));
   cli = runCli(["inspect", cliChm]);
   assert(cli.status === 0 && (cli.stdout || "").includes("检查通过") && (cli.stdout || "").includes("hello-package") && (cli.stdout || "").includes("条目:"), "CLI inspect failed: " + JSON.stringify(cli));
   cli = runCli(["inspect", path.join(tmpRoot, "no-such.chm")]);
@@ -178,7 +210,7 @@ try {
   cli = runCli(["validate"]);
   assert(cli.status !== 0, "CLI validate without dir should fail: " + JSON.stringify(cli));
 
-  console.log(`PASS chm-studio smoke [${mode}]: validate/pack/inspect/init/index/health/ui/cli`);
+  console.log(`PASS chm-studio smoke [${mode}]: validate/pack+sums/inspect/verify-sums/init/index/health/ui/cli`);
   console.log("sha256=" + p.sha256 + " bytes=" + p.bytes + " entries=" + p.entries);
 } finally {
   server.kill();

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+
+- 新增 `SHA256SUMS` 摘要清单支持：`pack --sums` 与 `POST /api/pack` 的 `sums: true` 会在 `.chm` 同目录写入或更新标准 `sha256sum` 格式清单，保留其他包条目，并返回 `sums` 结果（路径、文件名、SHA-256、条目数）。
+- 新增 `verify-sums <文件.chm> [--sums-path <文件>]` CLI 与 `POST /api/verify-sums` API，校验 `.chm` 与摘要清单；缺失清单、缺少条目、SHA-256 不匹配均返回可读错误。
+- 默认版与 Apple Design 版 UI 的打包模式新增“打包时同时写入或更新同目录的 SHA256SUMS”开关，打包成功横幅会显示清单路径。
+- smoke 测试新增摘要清单生成、合并保留其他条目、API/CLI 校验成功、缺失与不匹配失败路径，以及两套 UI 的开关静态断言；版本号提升到 `0.6.0`，README、ROADMAP 同步。
+
 ## 0.5.0
 
 - Apple Design 版 UI（`ui/apple/index.html`）接入 `init` 与 `index` 两种模式：分段控件现在有“验证清单 / 打包 .chm / 检查包 / 初始化包 / 生成索引”五项，可切换并调用 `/api/init`、`/api/index`。

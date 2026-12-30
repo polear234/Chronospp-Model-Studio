@@ -23,6 +23,7 @@ Chronospp Model Studio 是 Chronospp 脚本语言的 `.chm` 包工作台。它�
 - **检查包** — 同时支持包目录和生成的 `.chm`，读取 ZIP 中央目录、条目大小、CRC32、压缩方式与包内 `chm.json`。
 - **模板初始化** — `POST /api/init` 为新包生成 `chm.json`、`index.chpp` 和 `README.md`，已有 `chm.json` 时拒绝覆盖。
 - **仓库索引** — `POST /api/index` 扫描目录下的 `.chm`，生成 `index.json`，无效包进入 `errors` 而不影响其他条目。
+- **摘要清单** — 打包时可同时写入或更新同目录的 `SHA256SUMS`（标准 `sha256sum` 格式），保留清单中其他包的条目；`verify-sums` CLI 与 `POST /api/verify-sums` 可校验 `.chm` 是否与清单一致。
 - **工作台五种模式** — 默认版与 Apple Design 版 UI 的“验证清单 / 打包 .chm / 检查包 / 初始化包 / 生成索引”都可直接操作；初始化可填写包名与导入名，索引可指定输出路径并查看坏包错误。
 - **两套工作台 UI** — 默认版按 App Craft Pro V3.0 构建，Apple Design 版提供可拖动分段控件、弹簧原位缩放与半透明材质；两套界面共用同一组 API，Apple 版在窄屏下会缩小分段字号。
 - **原生 Windows 窗口** — `ChmStudio.exe` 启动本地服务并打开 WebView2 窗口；没有 WebView2 Runtime 时可用 Edge/Chrome 应用窗口脚本。
@@ -94,6 +95,8 @@ $env:CHM_STUDIO_PORT = "18789"
 ./chm-studio.exe --help
 ./chm-studio.exe validate examples/hello-package
 ./chm-studio.exe pack examples/hello-package --out hello-package.chm
+./chm-studio.exe pack examples/hello-package --out hello-package.chm --sums
+./chm-studio.exe verify-sums hello-package.chm
 ./chm-studio.exe inspect hello-package.chm
 ./chm-studio.exe init ./my-package --name my-package --import my_package
 ./chm-studio.exe index ./repo --out ./repo/index.json
@@ -108,7 +111,7 @@ CHM_STUDIO_ARGS="pack examples/hello-package --out hello-package.chm" chpp run c
 
 ### 测试
 
-测试会启动 `chm-studio.exe`（或解释器），覆盖健康检查、UI 静态页（含 `init` / `index` 模式标记）、校验、打包、检查、`init`、`index`、坏归档错误收集，以及 CLI 的 `--version` / `--help` / `validate` / `pack` / `inspect` / `init` / `index` 与错误退出：
+测试会启动 `chm-studio.exe`（或解释器），覆盖健康检查、UI 静态页（含 `init` / `index` / `SHA256SUMS` 标记）、校验、打包、检查、摘要清单生成与校验、`init`、`index`、坏归档错误收集，以及 CLI 的 `--version` / `--help` / `validate` / `pack` / `verify-sums` / `inspect` / `init` / `index` 与错误退出：
 
 ```bash
 # CBE 原生可执行文件（默认）
@@ -124,7 +127,8 @@ CHM_STUDIO_MODE=interpreter node tests/smoke.mjs
 |---|---|---|---|
 | GET | `/api/health` | — | 健康检查，返回版本 |
 | POST | `/api/validate` | `{"dir":"..."}` | 校验包目录 |
-| POST | `/api/pack` | `{"dir":"...","out":"..."}` | 打包 `.chm`；`out` 可省略 |
+| POST | `/api/pack` | `{"dir":"...","out":"...","sums":true}` | 打包 `.chm`；`out` 可省略，`sums` 为 true 时写入或更新同目录 `SHA256SUMS` |
+| POST | `/api/verify-sums` | `{"path":"...","sums":"..."}` | 校验 `.chm` 与摘要清单；`sums` 可省略，默认同目录 `SHA256SUMS` |
 | POST | `/api/inspect` | `{"path":"..."}` | 检查目录或 `.chm` 文件 |
 | POST | `/api/init` | `{"dir":"...","name":"...","import":"..."}` | 生成新包模板；`name` / `import` 可省略 |
 | POST | `/api/index` | `{"dir":"...","out":"..."}` | 扫描 `.chm` 生成仓库索引；`out` 默认 `<dir>/index.json` |
@@ -141,6 +145,7 @@ CHM_STUDIO_MODE=interpreter node tests/smoke.mjs
 ## Known boundaries
 
 - `.chm` 目前只支持 ZIP **store**（未压缩）条目；压缩或加密归档不在当前里程碑内。
+- `SHA256SUMS` 是摘要清单，不是密码学签名；它能发现包文件与清单不一致，但不能证明发布者身份。
 - UI 通过本地路径访问文件，不提供浏览器上传目录。
 - 默认版与 Apple Design 版 UI 均已接入 `init` / `index`，两套界面共用同一组 API；Apple 版的分段控件在窄屏下自动缩小字号。
 - `chm.json` 的 `requires` 目前只校验依赖包名；版本约束由 `chm-store` 在安装时求值。
