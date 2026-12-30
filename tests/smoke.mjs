@@ -1,15 +1,18 @@
-// chm-studio smoke test: starts the compiled CBE executable, exercises the HTTP API
+// chm-studio smoke test: starts the CBE executable or interpreter, exercises the HTTP API
 // and verifies the generated .chm is a readable ZIP archive with the expected manifest.
 //
 // Run from the chm-studio directory:
 //   node tests/smoke.mjs
-import { spawn } from "node:child_process";
+//   CHM_STUDIO_MODE=interpreter node tests/smoke.mjs
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const mode = process.env.CHM_STUDIO_MODE || "cbe";
 const exe = path.join(root, "chm-studio.exe");
+const chpp = process.env.CHPP || path.resolve(root, "../../chronos/chpp.exe");
 const port = Number(process.env.CHM_STUDIO_PORT || 18790);
 const base = `http://127.0.0.1:${port}`;
 const tmpRoot = path.join(root, "tests", "tmp");
@@ -18,18 +21,28 @@ const repoDir = path.join(tmpRoot, "repo");
 const outFile = path.join(repoDir, "hello-package.chm");
 const indexFile = path.join(repoDir, "index.json");
 
-if (!fs.existsSync(exe)) {
+if (mode === "cbe" && !fs.existsSync(exe)) {
   console.error(`missing executable: ${exe} (run: chpp cbe chm-studio.chpp -o chm-studio.exe)`);
+  process.exit(2);
+}
+if (mode === "interpreter" && !fs.existsSync(chpp)) {
+  console.error(`missing chpp: ${chpp}`);
   process.exit(2);
 }
 fs.rmSync(tmpRoot, { recursive: true, force: true });
 fs.mkdirSync(repoDir, { recursive: true });
 
-const server = spawn(exe, [], {
-  cwd: root,
-  env: { ...process.env, CHM_STUDIO_PORT: String(port) },
-  stdio: ["ignore", "pipe", "pipe"],
-});
+const server = mode === "interpreter"
+  ? spawn(chpp, ["run", path.join(root, "chm-studio.chpp")], {
+      cwd: root,
+      env: { ...process.env, CHM_STUDIO_PORT: String(port) },
+      stdio: ["ignore", "pipe", "pipe"],
+    })
+  : spawn(exe, [], {
+      cwd: root,
+      env: { ...process.env, CHM_STUDIO_PORT: String(port) },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
 let serverLog = "";
 server.stdout.on("data", (b) => { serverLog += b.toString(); });
 server.stderr.on("data", (b) => { serverLog += b.toString(); });
@@ -56,13 +69,29 @@ async function post(route, payload) {
 function assert(cond, msg) {
   if (!cond) throw new Error(msg);
 }
+function quoteArg(s) {
+  if (/^[A-Za-z0-9_./:@%+=,-]+$/.test(s)) return s;
+  return '"' + String(s).replace(/"/g, '\\"') + '"';
+}
+function runCli(args) {
+  const cliEnv = { ...process.env };
+  if (mode === "interpreter") {
+    cliEnv.CHM_STUDIO_ARGS = args.map(quoteArg).join(" ");
+    return spawnSync(chpp, ["run", path.join(root, "chm-studio.chpp")], { cwd: root, env: cliEnv, encoding: "utf8" });
+  }
+  delete cliEnv.CHM_STUDIO_ARGS;
+  return spawnSync(exe, args, { cwd: root, env: cliEnv, encoding: "utf8" });
+}
 try {
   const health = await waitForServer();
   assert(health.ok && health.app === "chm-studio", "health check failed: " + JSON.stringify(health));
+  assert(health.version === "0.4.0", "version mismatch: " + health.version);
 
   const page = await (await fetch(base + "/")).text();
   assert(page.includes("<title>Chm Studio"), "UI page not served");
   assert(page.includes("app-craft-pro") === false, "unexpected marker");
+  assert(page.includes('data-mode="init"') && page.includes('data-mode="index"'), "UI missing init/index modes");
+  assert(page.includes("初始化包") && page.includes("生成索引"), "UI missing init/index labels");
 
   const v = await post("/api/validate", { dir: "examples/hello-package" });
   assert(v.ok && v.manifest.name === "hello-package" && v.manifest.version === "0.1.0", "validate failed: " + JSON.stringify(v));
@@ -101,7 +130,48 @@ try {
   const bad = await post("/api/validate", { dir: "examples/does-not-exist" });
   assert(bad.ok === false && Array.isArray(bad.errors), "invalid directory should fail");
 
-  console.log("PASS chm-studio smoke: validate/pack/inspect/init/index/health/ui");
+  // CLI entrypoints: validate / pack / inspect / init / index, version/help and errors.
+  const cliChm = path.join(tmpRoot, "cli-pkg.chm");
+  const cliInitDir = path.join(tmpRoot, "cli-init-pkg");
+  const cliRepo = path.join(tmpRoot, "cli-repo");
+  const cliIndex = path.join(cliRepo, "cli-index.json");
+  fs.mkdirSync(cliRepo, { recursive: true });
+  let cli = runCli(["--version"]);
+  assert(cli.status === 0 && (cli.stdout || "").includes("chm-studio 0.4.0"), "CLI --version failed: " + JSON.stringify(cli));
+  cli = runCli(["--help"]);
+  assert(cli.status === 0 && (cli.stdout || "").includes("chm-studio validate") && (cli.stdout || "").includes("CHM_STUDIO_ARGS"), "CLI --help failed: " + JSON.stringify(cli));
+  cli = runCli(["validate", "examples/hello-package"]);
+  assert(cli.status === 0 && (cli.stdout || "").includes("校验通过") && (cli.stdout || "").includes("hello-package") && (cli.stdout || "").includes("文件:"), "CLI validate failed: " + JSON.stringify(cli));
+  cli = runCli(["validate", path.join(tmpRoot, "no-such-pkg")]);
+  assert(cli.status !== 0 && ((cli.stdout || "") + (cli.stderr || "")).includes("目录不存在"), "CLI validate missing dir should fail: " + JSON.stringify(cli));
+  cli = runCli(["pack", "examples/hello-package", "--out", cliChm]);
+  assert(cli.status === 0 && (cli.stdout || "").includes("已打包") && (cli.stdout || "").includes(p.sha256), "CLI pack failed: " + JSON.stringify(cli));
+  assert(fs.existsSync(cliChm), "CLI pack output missing");
+  cli = runCli(["inspect", cliChm]);
+  assert(cli.status === 0 && (cli.stdout || "").includes("检查通过") && (cli.stdout || "").includes("hello-package") && (cli.stdout || "").includes("条目:"), "CLI inspect failed: " + JSON.stringify(cli));
+  cli = runCli(["inspect", path.join(tmpRoot, "no-such.chm")]);
+  assert(cli.status !== 0 && ((cli.stdout || "") + (cli.stderr || "")).includes("路径不存在"), "CLI inspect missing path should fail: " + JSON.stringify(cli));
+  cli = runCli(["init", cliInitDir, "--name", "cli-package", "--import", "cli_pkg"]);
+  assert(cli.status === 0 && (cli.stdout || "").includes("已初始化") && (cli.stdout || "").includes("cli-package"), "CLI init failed: " + JSON.stringify(cli));
+  assert(fs.existsSync(path.join(cliInitDir, "chm.json")) && fs.existsSync(path.join(cliInitDir, "index.chpp")) && fs.existsSync(path.join(cliInitDir, "README.md")), "CLI init files missing");
+  cli = runCli(["init", cliInitDir, "--name", "cli-package", "--import", "cli_pkg"]);
+  assert(cli.status !== 0 && ((cli.stdout || "") + (cli.stderr || "")).includes("已存在"), "CLI init must not overwrite: " + JSON.stringify(cli));
+  fs.copyFileSync(cliChm, path.join(cliRepo, "cli-pkg.chm"));
+  cli = runCli(["index", cliRepo, "--out", cliIndex]);
+  assert(cli.status === 0 && (cli.stdout || "").includes("已生成索引") && (cli.stdout || "").includes("包: 1 个") && (cli.stdout || "").includes("hello-package"), "CLI index failed: " + JSON.stringify(cli));
+  assert(fs.existsSync(cliIndex), "CLI index output missing");
+  fs.writeFileSync(path.join(cliRepo, "broken.chm"), "not a zip");
+  cli = runCli(["index", cliRepo, "--out", cliIndex]);
+  assert(cli.status !== 0 && (cli.stdout || "").includes("错误:") && (cli.stdout || "").includes("broken.chm"), "CLI index with broken chm should report errors: " + JSON.stringify(cli));
+  assert(fs.existsSync(cliIndex), "CLI index output should still be written with errors");
+  cli = runCli(["--nope"]);
+  assert(cli.status !== 0 && ((cli.stdout || "") + (cli.stderr || "")).includes("未知选项"), "CLI unknown option should fail: " + JSON.stringify(cli));
+  cli = runCli(["nope"]);
+  assert(cli.status !== 0, "CLI unknown command should fail: " + JSON.stringify(cli));
+  cli = runCli(["validate"]);
+  assert(cli.status !== 0, "CLI validate without dir should fail: " + JSON.stringify(cli));
+
+  console.log(`PASS chm-studio smoke [${mode}]: validate/pack/inspect/init/index/health/ui/cli`);
   console.log("sha256=" + p.sha256 + " bytes=" + p.bytes + " entries=" + p.entries);
 } finally {
   server.kill();

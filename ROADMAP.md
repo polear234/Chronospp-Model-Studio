@@ -11,12 +11,16 @@
 - [x] App Craft Pro V3.0 UI 体检 100/100
 - [x] `init` 清单模板 API（`chm.json` / `index.chpp` / `README.md`，不覆盖已有清单）
 - [x] 仓库索引 JSON API（扫描 `.chm`，输出包名/导入名/版本/入口/依赖/SHA-256/大小与错误列表）
+- [x] 默认工作台 UI 接入 `init` / `index` 模式（包名、导入名、索引输出路径、结果与错误展示）
+- [x] 发布到 GitHub Releases（v0.2.0）
+
+## 已完成（0.4.0）
+
+- [x] `chm-studio` CLI 参数入口（`validate` / `pack` / `inspect` / `init` / `index`）
+- [x] `init` / `index` 的 CLI 参数入口
 
 ## 下一步
 
 - [ ] ZIP deflate 压缩写入与读取
-- [ ] `chm-studio` CLI 参数入口（`validate` / `pack` / `inspect`）
-- [ ] UI 接入 `init` / `index` 按钮
-- [ ] `init` / `index` 的 CLI 参数入口
-- [ ] 发布到 GitHub Releases
+- [ ] Apple Design 版 UI（`ui/apple/index.html`）接入 `init` / `index` 模式
 - [ ] 包签名/摘要清单（SHA256SUMS）

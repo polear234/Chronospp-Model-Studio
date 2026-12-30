@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.0
+
+- 新增 CLI 参数入口：`chm-studio --version` / `--help`、`validate <目录>`、`pack <目录> [--out <文件>]`、`inspect <路径>`、`init <目录> [--name <包名>] [--import <导入名>]`、`index <仓库目录> [--out <文件>]`；不带参数时仍启动本地 Web 工作台。
+- CLI 与 HTTP API 共用 `validateDir` / `packDir` / `inspectPath` / `initPackage` / `buildIndex` 实现，输出包名、版本、导入名、文件数、SHA-256、条目与错误列表。
+- Windows 通过 FFI 读取 `GetCommandLineA`，Unix 读取 `/proc/self/cmdline`；解释器下可用 `CHM_STUDIO_ARGS` 传入参数。
+- `index` 遇到坏包时仍写出索引 JSON，同时列出错误并以非零状态退出；`init` 拒绝覆盖已有 `chm.json`；未知选项/未知命令/缺失目录均返回非零状态。
+- smoke 测试扩展为支持 `CHM_STUDIO_MODE=interpreter`，新增 CLI 全流程与错误路径覆盖；CBE 与解释器两种模式均通过，UI 体检保持 100/100。
+- 版本号提升到 `0.4.0`；README、ROADMAP 同步。
+
+## 0.3.0
+
+- 默认工作台 UI 接入 `init` 与 `index` 模式：分段控件新增“初始化包”和“生成索引”，输入目录即可在页面里创建新包模板或扫描仓库生成 `index.json`。
+- 初始化模式提供可选的包名、导入名输入；成功后显示新清单与生成文件，并提示已创建的文件列表。已有 `chm.json` 时显示服务端拒绝覆盖的错误。
+- 索引模式复用输出路径输入框（可留空，默认写入仓库目录的 `index.json`）；结果列表显示包文件、包名、版本与大小，坏包错误会显示在结果横幅和日志中。
+- 切换模式时按用途更新目录标签、输出路径标签、帮助文字，并显示或隐藏对应的输入区；`init`/`index` 的按钮文案同步到运行按钮和 finally 恢复逻辑。
+- smoke 测试新增 UI 包含 `data-mode="init"`、`data-mode="index"` 以及对应标签的断言；App Craft Pro 体检保持 100/100（0 FAIL / 0 WARN）。
+- `APP_VERSION` 升为 `0.3.0`。
+
 ## 0.2.0
 
 - 新增 `POST /api/init`：为新包目录生成 `chm.json`（name / import / version `[0, 1, 0]` / main `index.chpp` / descriptions）、`index.chpp` 和 `README.md` 模板；`name`、`import` 可省略（默认取目录名），不会覆盖已有的 `chm.json`，并返回生成后的校验结果。

@@ -4,16 +4,19 @@
 //   chpp run chm-studio.chpp
 //   chpp cbe chm-studio.chpp -o chm-studio
 //   打开 http://localhost:8787
+//   chm-studio.exe --help
+//   chm-studio.exe validate ./my-package
 //
-// 这是第一版 MVP：validate / pack / inspect，全部逻辑用 Chronospp 编写。
+// validate / pack / inspect / init / index，全部逻辑用 Chronospp 编写。
 
 import "server"
 import "json"
 import "fs"
 import "os"
 import "crypto"
+import "ffi"
 
-const APP_VERSION = "0.2.0"
+const APP_VERSION = "0.4.0"
 const DEFAULT_PORT = 8787
 
 // ── HTTP 响应 ──────────────────────────────────────────────
@@ -820,6 +823,265 @@ fn buildIndex(repoDir, outPath) {
     }
 }
 
+// ── CLI 参数读取（Windows 用 FFI 读取 GetCommandLineA；Unix 读 /proc/self/cmdline） ──
+
+fn bytesToText(bytes) {
+    make digits = "0123456789abcdef"
+    make hex = ""
+    for b in bytes {
+        make n = b % 256
+        if n < 0 {
+            n = n + 256
+        }
+        hex = hex + digits[floor(n / 16)] + digits[n % 16]
+    }
+    return crypto.hexDecode(hex)
+}
+
+fn splitWinArgs(s) {
+    make out = []
+    make cur = ""
+    make inQuote = false
+    make has = false
+    make i = 0
+    make text = str(s)
+    while i < len(text) {
+        make ch = text[i]
+        if ch == "\"" {
+            inQuote = !inQuote
+            has = true
+        } else if !inQuote && (ch == " " || ch == "\t") {
+            if has {
+                out.push(cur)
+                cur = ""
+                has = false
+            }
+        } else {
+            cur = cur + ch
+            has = true
+        }
+        i = i + 1
+    }
+    if has {
+        out.push(cur)
+    }
+    return out
+}
+
+fn unixRawArgs() {
+    make data = []
+    try {
+        data = os.readBinary("/proc/self/cmdline")
+    } catch (e) {
+        data = []
+    }
+    make out = []
+    make cur = []
+    for b in data {
+        if b == 0 {
+            if len(cur) > 0 {
+                out.push(bytesToText(cur))
+                cur = []
+            }
+        } else {
+            cur.push(b)
+        }
+    }
+    if len(cur) > 0 {
+        out.push(bytesToText(cur))
+    }
+    return out
+}
+
+fn rawArgs() {
+    if os.getenv("OS") == "Windows_NT" {
+        try {
+            make k = ffi.load("kernel32.dll")
+            make p = k.call("GetCommandLineA")
+            return splitWinArgs(ffi.str(p))
+        } catch (e) {
+            return []
+        }
+    }
+    return unixRawArgs()
+}
+
+fn cliArgs() {
+    // 解释器下 chpp run 不会把额外参数传给脚本；可用 CHM_STUDIO_ARGS 传入参数。
+    make envArgs = os.getenv("CHM_STUDIO_ARGS")
+    if len(envArgs) > 0 {
+        return splitWinArgs(envArgs)
+    }
+    make raw = rawArgs()
+    if len(raw) >= 3 && raw[1] == "run" && fs.base(raw[0]).lower().contains("chpp") {
+        make out = []
+        make i = 3
+        while i < len(raw) {
+            out.push(raw[i])
+            i = i + 1
+        }
+        return out
+    }
+    make out = []
+    make i = 1
+    while i < len(raw) {
+        out.push(raw[i])
+        i = i + 1
+    }
+    return out
+}
+
+fn parseCli(argv) {
+    make opts = {"out": "", "name": "", "import": ""}
+    make rest = []
+    make i = 0
+    while i < len(argv) {
+        make a = str(argv[i])
+        if a == "--out" || a == "--name" || a == "--import" {
+            if i + 1 >= len(argv) {
+                throw "缺少 " + a + " 的值"
+            }
+            make v = str(argv[i + 1])
+            if a == "--out" {
+                opts["out"] = v
+            } else if a == "--name" {
+                opts["name"] = v
+            } else {
+                opts["import"] = v
+            }
+            i = i + 2
+        } else if a == "--version" || a == "-v" || a == "--help" || a == "-h" {
+            rest.push(a)
+            i = i + 1
+        } else if len(a) > 0 && a[0] == "-" {
+            throw "未知选项: " + a
+        } else {
+            rest.push(a)
+            i = i + 1
+        }
+    }
+    opts["rest"] = rest
+    return opts
+}
+
+fn cliHelp() {
+    print("chm-studio " + APP_VERSION)
+    print("")
+    print("用法:")
+    print("  chm-studio                                启动本地 Web 工作台")
+    print("  chm-studio validate <目录>                校验 chm.json 与包目录")
+    print("  chm-studio pack <目录> [--out <文件>]     打包 .chm")
+    print("  chm-studio inspect <路径>                 检查目录或 .chm")
+    print("  chm-studio init <目录> [--name <包名>] [--import <导入名>]")
+    print("  chm-studio index <仓库目录> [--out <文件>]")
+    print("  chm-studio --version")
+    print("  chm-studio --help")
+    print("")
+    print("选项:")
+    print("  --out <文件>       pack 的输出文件 / index 的输出 JSON（默认 <目录>.chm 或 index.json）")
+    print("  --name <包名>      init 的包名（默认取目录名）")
+    print("  --import <导入名>  init 的导入名（默认同包名）")
+    print("")
+    print("环境变量: CHM_STUDIO_PORT / CHM_STUDIO_UI")
+    print("解释器下可用 CHM_STUDIO_ARGS=\"validate ./pkg\" 传入参数。")
+}
+
+fn cmdValidate(dir) {
+    if len(dir) == 0 {
+        throw "缺少要校验的目录"
+    }
+    make v = validateDir(dir)
+    if !v["ok"] {
+        print("校验失败: " + fs.abs(dir))
+        for e in v["errors"] {
+            print("  - " + str(e))
+        }
+        throw "校验失败"
+    }
+    make mf = v["manifest"]
+    print("校验通过: " + fs.abs(dir))
+    print("  包名: " + str(mf["name"]) + "  版本: " + str(mf["version"]) + "  导入名: " + str(mf["import"]))
+    print("  文件: " + str(len(v["files"])) + " 个")
+}
+
+fn cmdPack(dir, out) {
+    if len(dir) == 0 {
+        throw "缺少要打包的目录"
+    }
+    if len(out) == 0 {
+        out = fs.abs(dir) + ".chm"
+    }
+    make r = packDir(dir, out)
+    print("已打包: " + str(r["output"]))
+    print("  文件: " + str(r["entries"]) + " 个，大小: " + str(r["bytes"]) + " 字节")
+    print("  SHA-256: " + str(r["sha256"]))
+}
+
+fn cmdInspect(path) {
+    if len(path) == 0 {
+        throw "缺少要检查的路径"
+    }
+    make r = inspectPath(path)
+    if !r["ok"] {
+        print("检查失败: " + path)
+        for e in r["errors"] {
+            print("  - " + str(e))
+        }
+        throw "检查失败"
+    }
+    make kind = str(r["kind"])
+    if kind == "archive" {
+        print("检查通过: " + str(r["path"]) + "（压缩包）")
+        print("  大小: " + str(r["bytes"]) + " 字节，条目: " + str(len(r["entries"])) + " 个")
+        print("  SHA-256: " + str(r["sha256"]))
+        make mf = r["manifest"]
+        if mf != nil && type(mf) == "HASH" {
+            print("  包名: " + textField(mf, "name") + "  导入名: " + textField(mf, "import"))
+        }
+    } else {
+        print("检查通过: " + str(r["path"]) + "（目录）")
+        make mf = r["manifest"]
+        print("  包名: " + str(mf["name"]) + "  导入名: " + str(mf["import"]))
+        print("  文件: " + str(len(r["files"])) + " 个")
+    }
+}
+
+fn cmdInit(dir, name, importName) {
+    if len(dir) == 0 {
+        throw "缺少要初始化的目录"
+    }
+    make r = initPackage(dir, name, importName)
+    print("已初始化: " + str(r["dir"]))
+    make parts = ""
+    for x in r["created"] {
+        if len(parts) > 0 {
+            parts = parts + ", "
+        }
+        parts = parts + str(x)
+    }
+    print("  创建: " + parts)
+    make mf = r["manifest"]
+    print("  包名: " + str(mf["name"]) + "  导入名: " + str(mf["import"]))
+}
+
+fn cmdIndex(dir, out) {
+    if len(dir) == 0 {
+        throw "缺少仓库目录"
+    }
+    make r = buildIndex(dir, out)
+    print("已生成索引: " + str(r["output"]))
+    print("  包: " + str(len(r["packages"])) + " 个，错误: " + str(len(r["errors"])) + " 个")
+    for p in r["packages"] {
+        print("  - " + str(p["name"]) + " " + str(p["version"]) + " (" + str(p["file"]) + ")")
+    }
+    for e in r["errors"] {
+        print("  错误: " + str(e))
+    }
+    if len(r["errors"]) > 0 {
+        throw "索引包含 " + str(len(r["errors"])) + " 个错误"
+    }
+}
+
 // ── 路由 ──────────────────────────────────────────────────
 
 server.getx("/api/health", fn(ctx) {
@@ -916,16 +1178,63 @@ server.postx("/api/index", fn(ctx) {
 
 // ── 启动 ──────────────────────────────────────────────────
 
-make port = DEFAULT_PORT
-make portText = os.getenv("CHM_STUDIO_PORT")
-if len(portText) > 0 {
-    port = int(portText)
+make argv = cliArgs()
+if len(argv) > 0 {
+    make opts = parseCli(argv)
+    make rest = opts["rest"]
+    if len(rest) == 0 {
+        throw "缺少命令（用 chm-studio --help 查看用法）"
+    }
+    make cmd = str(rest[0])
+    if cmd == "--version" || cmd == "-v" || cmd == "version" {
+        print("chm-studio " + APP_VERSION)
+    } else if cmd == "--help" || cmd == "-h" || cmd == "help" {
+        cliHelp()
+    } else if cmd == "validate" {
+        make target = ""
+        if len(rest) > 1 {
+            target = str(rest[1])
+        }
+        cmdValidate(target)
+    } else if cmd == "pack" {
+        make target = ""
+        if len(rest) > 1 {
+            target = str(rest[1])
+        }
+        cmdPack(target, str(opts["out"]))
+    } else if cmd == "inspect" {
+        make target = ""
+        if len(rest) > 1 {
+            target = str(rest[1])
+        }
+        cmdInspect(target)
+    } else if cmd == "init" {
+        make target = ""
+        if len(rest) > 1 {
+            target = str(rest[1])
+        }
+        cmdInit(target, str(opts["name"]), str(opts["import"]))
+    } else if cmd == "index" {
+        make target = ""
+        if len(rest) > 1 {
+            target = str(rest[1])
+        }
+        cmdIndex(target, str(opts["out"]))
+    } else {
+        throw "unknown command: " + cmd + " (run 'chm-studio --help')"
+    }
+} else {
+    make port = DEFAULT_PORT
+    make portText = os.getenv("CHM_STUDIO_PORT")
+    if len(portText) > 0 {
+        port = int(portText)
+    }
+    make uiDir = "ui"
+    make uiEnv = os.getenv("CHM_STUDIO_UI")
+    if len(uiEnv) > 0 {
+        uiDir = uiEnv
+    }
+    print("chm-studio " + APP_VERSION)
+    print("打开 http://localhost:" + str(port))
+    server.serve(port, uiDir)
 }
-make uiDir = "ui"
-make uiEnv = os.getenv("CHM_STUDIO_UI")
-if len(uiEnv) > 0 {
-    uiDir = uiEnv
-}
-print("chm-studio " + APP_VERSION)
-print("打开 http://localhost:" + str(port))
-server.serve(port, uiDir)

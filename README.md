@@ -1,11 +1,11 @@
 <h1 align="center">Chronospp Model Studio</h1>
 
 <p align="center">
-  <strong>Chronospp 的 .chm 模型与插件包工作台：校验、打包、检查，一个本地窗口全做完。</strong>
+  <strong>Chronospp 的 .chm 模型与插件包工作台：校验、打包、检查、初始化与索引，一个本地窗口全做完。</strong>
 </p>
 
 <p align="center">
-  <a href="https://github.com/polear234/chronospp-model-studio">github.com/polear234/chronospp-model-studio</a>
+  <a href="https://github.com/polear234/Chronospp-Model-Studio">github.com/polear234/Chronospp-Model-Studio</a>
 </p>
 
 ---
@@ -23,8 +23,10 @@ Chronospp Model Studio 是 Chronospp 脚本语言的 `.chm` 包工作台。它�
 - **检查包** — 同时支持包目录和生成的 `.chm`，读取 ZIP 中央目录、条目大小、CRC32、压缩方式与包内 `chm.json`。
 - **模板初始化** — `POST /api/init` 为新包生成 `chm.json`、`index.chpp` 和 `README.md`，已有 `chm.json` 时拒绝覆盖。
 - **仓库索引** — `POST /api/index` 扫描目录下的 `.chm`，生成 `index.json`，无效包进入 `errors` 而不影响其他条目。
+- **工作台五种模式** — 默认版 UI 的“验证清单 / 打包 .chm / 检查包 / 初始化包 / 生成索引”都可直接操作；初始化可填写包名与导入名，索引可指定输出路径并查看坏包错误。
 - **两套工作台 UI** — 默认版按 App Craft Pro V3.0 构建，Apple Design 版提供可拖动分段控件、弹簧原位缩放与半透明材质；两套界面共用同一组 API。
 - **原生 Windows 窗口** — `ChmStudio.exe` 启动本地服务并打开 WebView2 窗口；没有 WebView2 Runtime 时可用 Edge/Chrome 应用窗口脚本。
+- **命令行入口** — `validate` / `pack` / `inspect` / `init` / `index` 均可直接在终端执行，不必启动 Web 服务；支持 `--out`、`--name`、`--import`，以及 `--version` / `--help`。
 
 ## Mechanics
 
@@ -83,12 +85,37 @@ $env:CHM_STUDIO_PORT = "18789"
 .\chm-studio.exe
 ```
 
-### 测试
+### 命令行
 
-测试会启动编译后的 `chm-studio.exe`，覆盖健康检查、UI 静态页、校验、打包、检查、`init`、`index` 以及坏归档错误收集：
+不带参数运行会启动 Web 工作台；带子命令时执行一次性 CLI 操作：
 
 ```bash
+./chm-studio.exe --version
+./chm-studio.exe --help
+./chm-studio.exe validate examples/hello-package
+./chm-studio.exe pack examples/hello-package --out hello-package.chm
+./chm-studio.exe inspect hello-package.chm
+./chm-studio.exe init ./my-package --name my-package --import my_package
+./chm-studio.exe index ./repo --out ./repo/index.json
+```
+
+解释器下 `chpp run` 不会把额外参数传给脚本，可用 `CHM_STUDIO_ARGS` 传入参数：
+
+```bash
+CHM_STUDIO_ARGS="validate examples/hello-package" chpp run chm-studio.chpp
+CHM_STUDIO_ARGS="pack examples/hello-package --out hello-package.chm" chpp run chm-studio.chpp
+```
+
+### 测试
+
+测试会启动 `chm-studio.exe`（或解释器），覆盖健康检查、UI 静态页（含 `init` / `index` 模式标记）、校验、打包、检查、`init`、`index`、坏归档错误收集，以及 CLI 的 `--version` / `--help` / `validate` / `pack` / `inspect` / `init` / `index` 与错误退出：
+
+```bash
+# CBE 原生可执行文件（默认）
 node tests/smoke.mjs
+
+# 解释器路径
+CHM_STUDIO_MODE=interpreter node tests/smoke.mjs
 ```
 
 ## API
@@ -115,8 +142,9 @@ node tests/smoke.mjs
 
 - `.chm` 目前只支持 ZIP **store**（未压缩）条目；压缩或加密归档不在当前里程碑内。
 - UI 通过本地路径访问文件，不提供浏览器上传目录。
-- `init` / `index` 已有本地 API 与 smoke 覆盖，但 UI 按钮尚未接入。
+- 默认版 UI 已接入 `init` / `index`；Apple Design 版（`ui/apple/index.html`）目前仍只提供验证、打包、检查三种模式。
 - `chm.json` 的 `requires` 目前只校验依赖包名；版本约束由 `chm-store` 在安装时求值。
+- CLI 在 Windows 上通过 `GetCommandLineA` 读取参数，Unix 上读取 `/proc/self/cmdline`；解释器下使用 `CHM_STUDIO_ARGS`。`index` 即使发现坏包也会写出索引文件，但会以非零状态退出并在输出中列出错误。
 - 预编译的 Windows 文件随仓库提供；其他平台需要自行编译 `chpp` 与 `chm-studio.exe`。
 
 ## License

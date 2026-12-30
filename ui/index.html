@@ -471,10 +471,22 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(15, 118, 1
                     </div>
                     <div class="field-help" id="dirHelp">包含 chm.json 的文件夹。检查模式下也可以填一个 .chm 文件路径。</div>
                   </div>
-                  <div>
-                    <label class="field-label" for="outInput">输出 .chm 路径（打包时使用）</label>
+                  <div id="outField">
+                    <label class="field-label" for="outInput" id="outLabel">输出 .chm 路径（打包时使用）</label>
                     <input class="field selectable-body" id="outInput" type="text" value="hello-package.chm" spellcheck="false" autocomplete="off" />
-                    <div class="field-help">留空时会写到包目录同级：包目录名 + .chm。</div>
+                    <div class="field-help" id="outHelp">留空时会写到包目录同级：包目录名 + .chm。</div>
+                  </div>
+                </div>
+                <div class="field-row" id="initFields" style="display: none;">
+                  <div>
+                    <label class="field-label" for="nameInput">包名（可选）</label>
+                    <input class="field selectable-body" id="nameInput" type="text" placeholder="默认使用目录名" spellcheck="false" autocomplete="off" />
+                    <div class="field-help">新包的 name 字段，只能包含字母、数字、下划线和连字符。</div>
+                  </div>
+                  <div>
+                    <label class="field-label" for="importInput">导入名（可选）</label>
+                    <input class="field selectable-body" id="importInput" type="text" placeholder="默认使用包名" spellcheck="false" autocomplete="off" />
+                    <div class="field-help">在 Chronospp 中 import 使用的名字。</div>
                   </div>
                 </div>
                 <div class="segmented" id="modeTabs" role="tablist" aria-label="操作模式">
@@ -482,6 +494,8 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(15, 118, 1
                   <button class="seg-btn active" type="button" role="tab" aria-selected="true" data-mode="validate">验证清单</button>
                   <button class="seg-btn" type="button" role="tab" aria-selected="false" data-mode="pack">打包 .chm</button>
                   <button class="seg-btn" type="button" role="tab" aria-selected="false" data-mode="inspect">检查包</button>
+                  <button class="seg-btn" type="button" role="tab" aria-selected="false" data-mode="init">初始化包</button>
+                  <button class="seg-btn" type="button" role="tab" aria-selected="false" data-mode="index">生成索引</button>
                 </div>
                 <div class="action-row">
                   <button class="btn-primary pressable tap-target" id="runBtn" type="button">
@@ -815,11 +829,13 @@ function moveThumb(button, animate = true) {
 }
 function setMode(mode) {
   state.mode = mode;
-  const labels = { validate: "验证清单", pack: "打包 .chm", inspect: "检查包" };
+  const labels = { validate: "验证清单", pack: "打包 .chm", inspect: "检查包", init: "初始化包", index: "生成索引" };
   const hints = {
     validate: "包含 chm.json 的文件夹。验证 name、import、version、main、requires 和 descriptions。",
     pack: "包含 chm.json 的文件夹。打包会把目录内文件写成 ZIP store 格式的 .chm。",
     inspect: "可以填包目录，也可以填生成的 .chm 文件路径。检查会读取清单和 ZIP 中央目录。",
+    init: "新包目录：会生成 chm.json、index.chpp 和 README.md，已有 chm.json 时不会覆盖。",
+    index: "包含 .chm 包的仓库目录。扫描后写入 index.json，损坏的包会记录在 errors 里。",
   };
   document.querySelectorAll(".seg-btn").forEach((b) => {
     const on = b.dataset.mode === mode;
@@ -829,7 +845,16 @@ function setMode(mode) {
   });
   $("runLabel").textContent = labels[mode];
   $("dirHelp").textContent = hints[mode];
-  $("dirLabel").textContent = mode === "inspect" ? "包目录或 .chm 路径" : "包目录";
+  $("dirLabel").textContent = mode === "inspect" ? "包目录或 .chm 路径" : (mode === "init" ? "新包目录" : (mode === "index" ? "仓库目录" : "包目录"));
+  $("outField").style.display = (mode === "pack" || mode === "index") ? "" : "none";
+  $("initFields").style.display = mode === "init" ? "" : "none";
+  if (mode === "index") {
+    $("outLabel").textContent = "输出 index.json 路径（生成索引时使用）";
+    $("outHelp").textContent = "留空时会写到仓库目录下：index.json。";
+  } else {
+    $("outLabel").textContent = "输出 .chm 路径（打包时使用）";
+    $("outHelp").textContent = "留空时会写到包目录同级：包目录名 + .chm。";
+  }
 }
 function launchDroplet(fromEl, toEl, done) {
   if (!fromEl || !toEl || reducedMotion) { if (done) done(); return; }
@@ -922,6 +947,8 @@ async function runAction(forceMode) {
   const mode = forceMode || state.mode;
   const dir = $("dirInput").value.trim();
   const out = $("outInput").value.trim();
+  const name = $("nameInput").value.trim();
+  const importName = $("importInput").value.trim();
   if (!dir) {
     setBanner("error", "请先填写包目录。");
     return;
@@ -967,7 +994,7 @@ async function runAction(forceMode) {
         $("resultHint").textContent = "打包失败";
         log("打包失败：" + errorsText(data), "error");
       }
-    } else {
+    } else if (mode === "inspect") {
       const data = await postJson("/api/inspect", { path: dir });
       if (data.ok) {
         if (data.manifest) renderManifest(data.manifest);
@@ -998,6 +1025,48 @@ async function runAction(forceMode) {
         $("resultHint").textContent = "检查失败";
         log("检查失败：" + errorsText(data), "error");
       }
+    } else if (mode === "init") {
+      const data = await postJson("/api/init", { dir, name, "import": importName });
+      if (data.ok) {
+        renderManifest(data.manifest);
+        renderEntriesFromFiles(data.files);
+        updateStatus((data.files || []).length, 0);
+        setStatus("包已初始化", (data.files || []).length + " 份文件已生成");
+        setBanner("ok", "<strong>初始化完成</strong> · 已创建 " + (data.created || []).join("、") + (data.dir ? " · " + data.dir : ""));
+        $("resultHint").textContent = "初始化完成";
+        log("初始化完成：" + (data.dir || dir), "ok");
+        markDone();
+      } else {
+        setBanner("error", "<strong>初始化失败</strong> · " + errorsText(data));
+        $("resultHint").textContent = "初始化失败";
+        log("初始化失败：" + errorsText(data), "error");
+      }
+    } else {
+      const data = await postJson("/api/index", { dir, out });
+      if (data.ok) {
+        const pkgs = data.packages || [];
+        const indexErrors = data.errors || [];
+        let total = 0;
+        pkgs.forEach((p) => { total += Number(p.bytes) || 0; });
+        renderEntries(pkgs.map((p) => ({
+          name: p.file || p.name,
+          kind: "archive",
+          size: p.bytes || 0,
+          meta: (p.name || "") + " " + (p.version || "") + " · " + fmtBytes(p.bytes || 0),
+          side: "详情",
+        })), indexErrors.length ? "部分包未通过检查" : "点击任意一行查看详情");
+        updateStatus(pkgs.length, total);
+        setStatus("索引已生成", pkgs.length + " 个包已写入索引");
+        const extra = indexErrors.length ? " · " + indexErrors.length + " 个错误：" + indexErrors.join("；") : "";
+        setBanner(indexErrors.length ? "" : "ok", "<strong>索引生成" + (indexErrors.length ? "完成（有错误）" : "成功") + "</strong> · " + (data.output || "") + extra);
+        $("resultHint").textContent = indexErrors.length ? "索引完成，有错误" : "索引完成";
+        log("索引已生成：" + (data.output || ""), indexErrors.length ? "error" : "ok");
+        markDone();
+      } else {
+        setBanner("error", "<strong>索引生成失败</strong> · " + errorsText(data));
+        $("resultHint").textContent = "索引生成失败";
+        log("索引生成失败：" + errorsText(data), "error");
+      }
     }
   } catch (e) {
     setBanner("error", "<strong>服务连接失败</strong> · " + String(e));
@@ -1006,7 +1075,7 @@ async function runAction(forceMode) {
   } finally {
     state.busy = false;
     $("runBtn").disabled = false;
-    $("runBtn").querySelector("span").textContent = { validate: "验证清单", pack: "打包 .chm", inspect: "检查包" }[state.mode];
+    $("runBtn").querySelector("span").textContent = { validate: "验证清单", pack: "打包 .chm", inspect: "检查包", init: "初始化包", index: "生成索引" }[state.mode];
   }
 }
 async function checkHealth() {
