@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0
+
+- Apple Design 版 UI（`ui/apple/index.html`）接入 `init` 与 `index` 两种模式：分段控件现在有“验证清单 / 打包 .chm / 检查包 / 初始化包 / 生成索引”五项，可切换并调用 `/api/init`、`/api/index`。
+- 初始化模式新增可选的包名与导入名输入框；索引模式复用输出路径输入框，并在成功、部分坏包和失败时展示结果与错误。切换模式时同步更新目录标签、帮助文字、输出标签，并显示或隐藏对应输入区。
+- 分段控件加宽到 560px，窄屏（≤520px）自动缩小字号和内边距，保持 44px 最小触控高度；可拖动胶囊的选中计算随五项按钮工作。
+- smoke 测试新增 Apple Design 版静态断言（五种模式、init 字段、`/api/init` 与 `/api/index` 处理），版本号提升到 `0.5.0`；README、ROADMAP 同步。
+
 ## 0.4.0
 
 - 新增 CLI 参数入口：`chm-studio --version` / `--help`、`validate <目录>`、`pack <目录> [--out <文件>]`、`inspect <路径>`、`init <目录> [--name <包名>] [--import <导入名>]`、`index <仓库目录> [--out <文件>]`；不带参数时仍启动本地 Web 工作台。

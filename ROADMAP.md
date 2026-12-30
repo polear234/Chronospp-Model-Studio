@@ -19,8 +19,11 @@
 - [x] `chm-studio` CLI 参数入口（`validate` / `pack` / `inspect` / `init` / `index`）
 - [x] `init` / `index` 的 CLI 参数入口
 
+## 已完成（0.5.0）
+
+- [x] Apple Design 版 UI（`ui/apple/index.html`）接入 `init` / `index` 模式（五种模式、包名/导入名输入、索引输出路径与错误展示、窄屏分段控件适配）
+
 ## 下一步
 
 - [ ] ZIP deflate 压缩写入与读取
-- [ ] Apple Design 版 UI（`ui/apple/index.html`）接入 `init` / `index` 模式
 - [ ] 包签名/摘要清单（SHA256SUMS）

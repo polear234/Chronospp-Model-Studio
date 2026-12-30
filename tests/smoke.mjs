@@ -86,13 +86,18 @@ function runCli(args) {
 try {
   const health = await waitForServer();
   assert(health.ok && health.app === "chm-studio", "health check failed: " + JSON.stringify(health));
-  assert(health.version === "0.4.0", "version mismatch: " + health.version);
+  assert(health.version === "0.5.0", "version mismatch: " + health.version);
 
   const page = await (await fetch(base + "/")).text();
   assert(page.includes("<title>Chm Studio"), "UI page not served");
   assert(page.includes("app-craft-pro") === false, "unexpected marker");
   assert(page.includes('data-mode="init"') && page.includes('data-mode="index"'), "UI missing init/index modes");
   assert(page.includes("初始化包") && page.includes("生成索引"), "UI missing init/index labels");
+  const applePage = fs.readFileSync(path.join(root, "ui/apple/index.html"), "utf8");
+  assert(applePage.includes('data-mode="init"') && applePage.includes('data-mode="index"'), "Apple UI missing init/index modes");
+  assert(applePage.includes('id="nameInput"') && applePage.includes('id="importInput"'), "Apple UI missing init fields");
+  assert(applePage.includes("/api/init") && applePage.includes("/api/index"), "Apple UI missing init/index handlers");
+  assert(applePage.includes("初始化包") && applePage.includes("生成索引"), "Apple UI missing init/index labels");
 
   const v = await post("/api/validate", { dir: "examples/hello-package" });
   assert(v.ok && v.manifest.name === "hello-package" && v.manifest.version === "0.1.0", "validate failed: " + JSON.stringify(v));
@@ -139,7 +144,7 @@ try {
   const cliIndex = path.join(cliRepo, "cli-index.json");
   fs.mkdirSync(cliRepo, { recursive: true });
   let cli = runCli(["--version"]);
-  assert(cli.status === 0 && (cli.stdout || "").includes("chm-studio 0.4.0"), "CLI --version failed: " + JSON.stringify(cli));
+  assert(cli.status === 0 && (cli.stdout || "").includes("chm-studio 0.5.0"), "CLI --version failed: " + JSON.stringify(cli));
   cli = runCli(["--help"]);
   assert(cli.status === 0 && (cli.stdout || "").includes("chm-studio validate") && (cli.stdout || "").includes("CHM_STUDIO_ARGS"), "CLI --help failed: " + JSON.stringify(cli));
   cli = runCli(["validate", "examples/hello-package"]);

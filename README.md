@@ -23,8 +23,8 @@ Chronospp Model Studio 是 Chronospp 脚本语言的 `.chm` 包工作台。它�
 - **检查包** — 同时支持包目录和生成的 `.chm`，读取 ZIP 中央目录、条目大小、CRC32、压缩方式与包内 `chm.json`。
 - **模板初始化** — `POST /api/init` 为新包生成 `chm.json`、`index.chpp` 和 `README.md`，已有 `chm.json` 时拒绝覆盖。
 - **仓库索引** — `POST /api/index` 扫描目录下的 `.chm`，生成 `index.json`，无效包进入 `errors` 而不影响其他条目。
-- **工作台五种模式** — 默认版 UI 的“验证清单 / 打包 .chm / 检查包 / 初始化包 / 生成索引”都可直接操作；初始化可填写包名与导入名，索引可指定输出路径并查看坏包错误。
-- **两套工作台 UI** — 默认版按 App Craft Pro V3.0 构建，Apple Design 版提供可拖动分段控件、弹簧原位缩放与半透明材质；两套界面共用同一组 API。
+- **工作台五种模式** — 默认版与 Apple Design 版 UI 的“验证清单 / 打包 .chm / 检查包 / 初始化包 / 生成索引”都可直接操作；初始化可填写包名与导入名，索引可指定输出路径并查看坏包错误。
+- **两套工作台 UI** — 默认版按 App Craft Pro V3.0 构建，Apple Design 版提供可拖动分段控件、弹簧原位缩放与半透明材质；两套界面共用同一组 API，Apple 版在窄屏下会缩小分段字号。
 - **原生 Windows 窗口** — `ChmStudio.exe` 启动本地服务并打开 WebView2 窗口；没有 WebView2 Runtime 时可用 Edge/Chrome 应用窗口脚本。
 - **命令行入口** — `validate` / `pack` / `inspect` / `init` / `index` 均可直接在终端执行，不必启动 Web 服务；支持 `--out`、`--name`、`--import`，以及 `--version` / `--help`。
 
@@ -142,7 +142,7 @@ CHM_STUDIO_MODE=interpreter node tests/smoke.mjs
 
 - `.chm` 目前只支持 ZIP **store**（未压缩）条目；压缩或加密归档不在当前里程碑内。
 - UI 通过本地路径访问文件，不提供浏览器上传目录。
-- 默认版 UI 已接入 `init` / `index`；Apple Design 版（`ui/apple/index.html`）目前仍只提供验证、打包、检查三种模式。
+- 默认版与 Apple Design 版 UI 均已接入 `init` / `index`，两套界面共用同一组 API；Apple 版的分段控件在窄屏下自动缩小字号。
 - `chm.json` 的 `requires` 目前只校验依赖包名；版本约束由 `chm-store` 在安装时求值。
 - CLI 在 Windows 上通过 `GetCommandLineA` 读取参数，Unix 上读取 `/proc/self/cmdline`；解释器下使用 `CHM_STUDIO_ARGS`。`index` 即使发现坏包也会写出索引文件，但会以非零状态退出并在输出中列出错误。
 - 预编译的 Windows 文件随仓库提供；其他平台需要自行编译 `chpp` 与 `chm-studio.exe`。
