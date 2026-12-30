@@ -829,6 +829,8 @@ function moveThumb(button, animate = true) {
 }
 function setMode(mode) {
   state.mode = mode;
+  // init/index 是后来加的，输入框还是原来那几个，只能在这里按模式重新贴标签。
+  // 别把 outField 一直显示着，validate/inspect 看了会以为要填输出路径。
   const labels = { validate: "验证清单", pack: "打包 .chm", inspect: "检查包", init: "初始化包", index: "生成索引" };
   const hints = {
     validate: "包含 chm.json 的文件夹。验证 name、import、version、main、requires 和 descriptions。",

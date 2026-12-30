@@ -1,13 +1,14 @@
-// chm-studio —— Chronospp 的 .chm 包构建与检查工具（本地 Web 工作台）
+// chm-studio —— .chm 包构建/检查工具（本地 Web 工作台）
 //
-// 运行：
+// 运行:
 //   chpp run chm-studio.chpp
 //   chpp cbe chm-studio.chpp -o chm-studio
 //   打开 http://localhost:8787
 //   chm-studio.exe --help
 //   chm-studio.exe validate ./my-package
 //
-// validate / pack / inspect / init / index，全部逻辑用 Chronospp 编写。
+// validate / pack / inspect / init / index 都在这。pack 现在只会写 ZIP store，
+// 别拿它去碰带 deflate 的归档；inspect 能把 method 列出来，但不会解压。
 
 import "server"
 import "json"
@@ -124,7 +125,9 @@ fn u32(bytes, off) {
     return bytes[off] + bytes[off + 1] * 256 + bytes[off + 2] * 65536 + bytes[off + 3] * 16777216
 }
 
-// ── CRC32（不依赖位运算符，使用整数逐位运算） ──────────────────
+// ── CRC32 ───────────────────────────────────────────────────
+// Chronospp 没有位运算符，所以这里全靠 % 和 floor 硬拆。慢得要命，
+// 不过 .chm 一般就几百 KB，先将就着；真嫌慢就等语言补上 ^ 吧。
 
 fn xor32(a, b) {
     make x = a
@@ -440,6 +443,9 @@ fn packDir(dir, outPath) {
     make files = []
     walkFiles(dir, "", files, absOut)
 
+    // store 模式，method=0，压缩前后大小一样。central directory 里的
+    // localOff 是相对文件开头的偏移，别按"当前 zip 长度"去算，会歪。
+    // TODO: deflate，等真有人把带压缩的包丢过来再说。
     make zip = []
     make central = []
     make names = []
@@ -562,6 +568,8 @@ fn inspectArchive(path) {
             "size": usize,
             "local": localOff
         })
+        // 只从本地文件头里掏 chm.json。注意本地头自己还有 nameLen/extraLen，
+        // 不是 localOff + 30 就完事，别问我怎么知道的。
         if name == "chm.json" && method == 0 && localOff + 30 <= len(bytes) {
             make lnameLen = u16(bytes, localOff + 26)
             make lextraLen = u16(bytes, localOff + 28)
@@ -728,6 +736,7 @@ fn buildIndex(repoDir, outPath) {
     make packages = []
     make errors = []
     make names = fs.list(repoDir)
+    // 一个坏包记进 errors 就好，别因为某个 .chm 坏了就整个索引都不给。
     for name in names {
         make full = fs.join(repoDir, name)
         if fs.isDir(full) || !isChmName(name) {
@@ -823,7 +832,10 @@ fn buildIndex(repoDir, outPath) {
     }
 }
 
-// ── CLI 参数读取（Windows 用 FFI 读取 GetCommandLineA；Unix 读 /proc/self/cmdline） ──
+// ── CLI 参数读取 ─────────────────────────────────────────────
+// 解释器不会把额外参数传给脚本（chpp run 就这德行），所以解释器路径走
+// CHM_STUDIO_ARGS；CBE 产物才去读 GetCommandLineA / /proc/self/cmdline。
+// Windows 那段是 FFI，丑是丑了点，能用。
 
 fn bytesToText(bytes) {
     make digits = "0123456789abcdef"
@@ -953,6 +965,7 @@ fn parseCli(argv) {
         } else if a == "--version" || a == "-v" || a == "--help" || a == "-h" {
             rest.push(a)
             i = i + 1
+        // 以 - 开头的路径会被当成选项，罕见，懒得支持 -- 了。
         } else if len(a) > 0 && a[0] == "-" {
             throw "未知选项: " + a
         } else {
@@ -1177,6 +1190,7 @@ server.postx("/api/index", fn(ctx) {
 })
 
 // ── 启动 ──────────────────────────────────────────────────
+// 有参数就一次性 CLI，没参数才起服务。路由在上面已经注册过了，反正 serve 之前不会监听。
 
 make argv = cliArgs()
 if len(argv) > 0 {

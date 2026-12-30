@@ -1,5 +1,6 @@
 // chm-studio smoke test: starts the CBE executable or interpreter, exercises the HTTP API
 // and verifies the generated .chm is a readable ZIP archive with the expected manifest.
+// 真会起进程、真会写 tests/tmp，别在同一端口并发跑两份，会互相踢。
 //
 // Run from the chm-studio directory:
 //   node tests/smoke.mjs
@@ -131,6 +132,7 @@ try {
   assert(bad.ok === false && Array.isArray(bad.errors), "invalid directory should fail");
 
   // CLI entrypoints: validate / pack / inspect / init / index, version/help and errors.
+  // 解释器模式下 spawnSync 不会把参数塞给脚本，只能靠 CHM_STUDIO_ARGS，真他娘的绕。
   const cliChm = path.join(tmpRoot, "cli-pkg.chm");
   const cliInitDir = path.join(tmpRoot, "cli-init-pkg");
   const cliRepo = path.join(tmpRoot, "cli-repo");
