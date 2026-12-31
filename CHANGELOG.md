@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0
+
+- `chm.json` 新增可选 `changelog` 字段（字符串或非空字符串数组）：`validateDir` / `POST /api/validate` 校验并返回规范化数组；非法类型、空字符串项与非字符串项报错。
+- `buildIndex` / `POST /api/index` 的包条目新增 `changelog` 数组，供 `chm-store` 在包详情与更新日志中展示。
+- `init` 模板默认写入 `changelog: ["Initial release."]`；`examples/hello-package` 增加示例更新说明。
+- 修复 CBE 无参数启动时 `cliArgs()` 读取短参数数组越界导致服务无法启动的问题（嵌套长度判断，不依赖 `&&` 短路）。
+- smoke 测试新增 `changelog` 校验、打包/检查保留、`init` 模板、索引输出与两种非法输入拒绝断言；CBE 与解释器两种模式通过；两套 UI 体检保持 100/100。
+- 版本号提升到 `0.7.0`；README、ROADMAP 与根文档同步。
+
 ## 0.6.0
 
 - 发布流水线：新增 GitHub Actions Release 工作流，tag 推送时构建 Windows amd64 可执行文件与 MSI（安装到 Program Files，自动把安装目录加入系统 PATH，并安装 `ChmStudio.exe`、WebView2 DLL、两套 UI 与示例）、Linux amd64/arm64 二进制、deb（wrapper 安装到 `/usr/local/bin/chm-studio`，UI 在 `/usr/share/chm-studio/ui`）与 tar.gz；Windows/Linux 均运行 CBE 与解释器 smoke。

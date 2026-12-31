@@ -17,7 +17,7 @@ import "os"
 import "crypto"
 import "ffi"
 
-const APP_VERSION = "0.6.0"
+const APP_VERSION = "0.7.0"
 const DEFAULT_PORT = 8787
 
 // ── HTTP 响应 ──────────────────────────────────────────────
@@ -224,6 +224,29 @@ fn stringList(value, field) {
     throw "chm.json " + field + " must be a string or an array of strings"
 }
 
+fn textList(value, field) {
+    if value == nil {
+        return []
+    }
+    if type(value) == "STRING" {
+        if len(str(value)) == 0 {
+            return []
+        }
+        return [str(value)]
+    }
+    if type(value) == "ARRAY" {
+        make out = []
+        for item in value {
+            if type(item) != "STRING" || len(str(item)) == 0 {
+                throw "chm.json " + field + " contains an empty or non-string entry"
+            }
+            out.push(str(item))
+        }
+        return out
+    }
+    throw "chm.json " + field + " must be a string or an array of strings"
+}
+
 fn versionString(value) {
     if value == nil {
         return ""
@@ -402,6 +425,13 @@ fn validateDir(dir) {
         }
     }
 
+    make changelog = []
+    try {
+        changelog = textList(mf["changelog"], "changelog")
+    } catch (e) {
+        errors.push(str(e))
+    }
+
     make files = []
     try {
         walkFiles(dir, "", files, "")
@@ -422,7 +452,8 @@ fn validateDir(dir) {
             "author": textField(mf, "author"),
             "main": mains,
             "requires": reqList,
-            "descriptions": descs
+            "descriptions": descs,
+            "changelog": changelog
         },
         "files": files
     }
@@ -825,7 +856,8 @@ fn initPackage(dir, name, importName) {
         "author": "",
         "main": "index.chpp",
         "requires": [],
-        "descriptions": ["README.md"]
+        "descriptions": ["README.md"],
+        "changelog": ["Initial release."]
     }
     make created = []
     fs.write(manifestPath, json.pretty(manifest) + "\n")
@@ -935,6 +967,13 @@ fn buildIndex(repoDir, outPath) {
                 errors.push(name + ": " + str(e))
                 continue
             }
+            make changelog = []
+            try {
+                changelog = textList(mf["changelog"], "changelog")
+            } catch (e) {
+                errors.push(name + ": " + str(e))
+                continue
+            }
             packages.push({
                 "name": nm,
                 "import": im,
@@ -944,6 +983,7 @@ fn buildIndex(repoDir, outPath) {
                 "main": mains,
                 "requires": reqList,
                 "descriptions": descs,
+                "changelog": changelog,
                 "file": str(name),
                 "bytes": info["bytes"],
                 "sha256": info["sha256"]
@@ -1054,14 +1094,18 @@ fn cliArgs() {
         return splitWinArgs(envArgs)
     }
     make raw = rawArgs()
-    if len(raw) >= 3 && raw[1] == "run" && fs.base(raw[0]).lower().contains("chpp") {
-        make out = []
-        make i = 3
-        while i < len(raw) {
-            out.push(raw[i])
-            i = i + 1
+    if len(raw) >= 3 {
+        if raw[1] == "run" {
+            if fs.base(raw[0]).lower().contains("chpp") {
+                make out = []
+                make i = 3
+                while i < len(raw) {
+                    out.push(raw[i])
+                    i = i + 1
+                }
+                return out
+            }
         }
-        return out
     }
     make out = []
     make i = 1

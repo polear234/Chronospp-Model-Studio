@@ -86,7 +86,7 @@ function runCli(args) {
 try {
   const health = await waitForServer();
   assert(health.ok && health.app === "chm-studio", "health check failed: " + JSON.stringify(health));
-  assert(health.version === "0.6.0", "version mismatch: " + health.version);
+  assert(health.version === "0.7.0", "version mismatch: " + health.version);
 
   const page = await (await fetch(base + "/")).text();
   assert(page.includes("<title>Chm Studio"), "UI page not served");
@@ -104,6 +104,8 @@ try {
   const v = await post("/api/validate", { dir: "examples/hello-package" });
   assert(v.ok && v.manifest.name === "hello-package" && v.manifest.version === "0.1.0", "validate failed: " + JSON.stringify(v));
   assert(v.files.includes("chm.json") && v.files.includes("index.chpp"), "file list missing entries");
+  assert(Array.isArray(v.manifest.changelog) && v.manifest.changelog.length === 1 && v.manifest.changelog[0] === "Initial hello package release.",
+    "validate changelog mismatch: " + JSON.stringify(v.manifest.changelog));
 
   const p = await post("/api/pack", { dir: "examples/hello-package", out: outFile });
   assert(p.ok && p.entries === v.files.length && p.bytes > 0 && p.sha256.length === 64, "pack failed: " + JSON.stringify(p));
@@ -112,6 +114,7 @@ try {
   const i = await post("/api/inspect", { path: outFile });
   assert(i.ok && i.kind === "archive" && i.entries.length === v.files.length, "inspect failed: " + JSON.stringify(i));
   assert(i.manifest && i.manifest.name === "hello-package", "inspect manifest mismatch");
+  assert(Array.isArray(i.manifest.changelog) && i.manifest.changelog[0] === "Initial hello package release.", "inspect changelog mismatch: " + JSON.stringify(i.manifest.changelog));
   assert(i.sha256 === p.sha256, "inspect sha256 mismatch");
 
   const sumsPack = await post("/api/pack", { dir: "examples/hello-package", out: outFile, sums: true });
@@ -136,8 +139,10 @@ try {
   assert(fs.existsSync(path.join(initDir, "chm.json")) && fs.existsSync(path.join(initDir, "index.chpp")) && fs.existsSync(path.join(initDir, "README.md")), "init files missing");
   const initManifest = JSON.parse(fs.readFileSync(path.join(initDir, "chm.json"), "utf8"));
   assert(Array.isArray(initManifest.version) && initManifest.version.join(".") === "0.1.0", "init version mismatch");
+  assert(Array.isArray(initManifest.changelog) && initManifest.changelog[0] === "Initial release.", "init changelog template mismatch: " + JSON.stringify(initManifest.changelog));
   const initValidate = await post("/api/validate", { dir: initDir });
   assert(initValidate.ok && initValidate.manifest.name === "demo-package", "init package should validate: " + JSON.stringify(initValidate));
+  assert(Array.isArray(initValidate.manifest.changelog) && initValidate.manifest.changelog[0] === "Initial release.", "init validate changelog mismatch: " + JSON.stringify(initValidate.manifest.changelog));
   const initAgain = await post("/api/init", { dir: initDir, name: "demo-package", import: "demo_pkg" });
   assert(initAgain.ok === false && /已存在/.test(initAgain.error || ""), "init must not overwrite chm.json: " + JSON.stringify(initAgain));
 
@@ -145,6 +150,8 @@ try {
   assert(idx.ok && idx.packages.length === 1 && idx.errors.length === 0, "index failed: " + JSON.stringify(idx));
   assert(idx.packages[0].name === "hello-package" && idx.packages[0].import === "hello", "index package mismatch");
   assert(idx.packages[0].version === "0.1.0" && idx.packages[0].sha256 === p.sha256, "index version/hash mismatch");
+  assert(Array.isArray(idx.packages[0].changelog) && idx.packages[0].changelog[0] === "Initial hello package release.",
+    "index changelog mismatch: " + JSON.stringify(idx.packages[0].changelog));
   assert(fs.existsSync(indexFile), "index output missing");
   const writtenIndex = JSON.parse(fs.readFileSync(indexFile, "utf8"));
   assert(writtenIndex.version === 1 && writtenIndex.packages.length === 1, "index file mismatch");
@@ -155,6 +162,23 @@ try {
   const bad = await post("/api/validate", { dir: "examples/does-not-exist" });
   assert(bad.ok === false && Array.isArray(bad.errors), "invalid directory should fail");
 
+  // Optional changelog field: string or string array; invalid shapes must fail validation.
+  const badChangelogDir = path.join(tmpRoot, "bad-changelog");
+  fs.mkdirSync(badChangelogDir, { recursive: true });
+  fs.writeFileSync(path.join(badChangelogDir, "index.chpp"), "fn hello() { return 1 }\n");
+  fs.writeFileSync(path.join(badChangelogDir, "chm.json"), JSON.stringify({
+    name: "bad-changelog", import: "bad_changelog", version: [0, 1, 0], main: "index.chpp", changelog: 42,
+  }, null, 2));
+  const badChangelogType = await post("/api/validate", { dir: badChangelogDir });
+  assert(badChangelogType.ok === false && badChangelogType.errors.some((e) => e.includes("changelog") && e.includes("string or an array of strings")),
+    "invalid changelog type should fail validation: " + JSON.stringify(badChangelogType));
+  fs.writeFileSync(path.join(badChangelogDir, "chm.json"), JSON.stringify({
+    name: "bad-changelog", import: "bad_changelog", version: [0, 1, 0], main: "index.chpp", changelog: ["", "line"],
+  }, null, 2));
+  const badChangelogEntry = await post("/api/validate", { dir: badChangelogDir });
+  assert(badChangelogEntry.ok === false && badChangelogEntry.errors.some((e) => e.includes("changelog") && e.includes("empty or non-string entry")),
+    "empty changelog entry should fail validation: " + JSON.stringify(badChangelogEntry));
+
   // CLI entrypoints: validate / pack / inspect / init / index, version/help and errors.
   // 解释器模式下 spawnSync 不会把参数塞给脚本，只能靠 CHM_STUDIO_ARGS，真他娘的绕。
   const cliChm = path.join(tmpRoot, "cli-pkg.chm");
@@ -163,7 +187,7 @@ try {
   const cliIndex = path.join(cliRepo, "cli-index.json");
   fs.mkdirSync(cliRepo, { recursive: true });
   let cli = runCli(["--version"]);
-  assert(cli.status === 0 && (cli.stdout || "").includes("chm-studio 0.6.0"), "CLI --version failed: " + JSON.stringify(cli));
+  assert(cli.status === 0 && (cli.stdout || "").includes("chm-studio 0.7.0"), "CLI --version failed: " + JSON.stringify(cli));
   cli = runCli(["--help"]);
   assert(cli.status === 0 && (cli.stdout || "").includes("chm-studio validate") && (cli.stdout || "").includes("CHM_STUDIO_ARGS"), "CLI --help failed: " + JSON.stringify(cli));
   cli = runCli(["validate", "examples/hello-package"]);
@@ -210,7 +234,7 @@ try {
   cli = runCli(["validate"]);
   assert(cli.status !== 0, "CLI validate without dir should fail: " + JSON.stringify(cli));
 
-  console.log(`PASS chm-studio smoke [${mode}]: validate/pack+sums/inspect/verify-sums/init/index/health/ui/cli`);
+  console.log(`PASS chm-studio smoke [${mode}]: validate/changelog/pack+sums/inspect/verify-sums/init/index/health/ui/cli`);
   console.log("sha256=" + p.sha256 + " bytes=" + p.bytes + " entries=" + p.entries);
 } finally {
   server.kill();

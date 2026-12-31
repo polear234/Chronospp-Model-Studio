@@ -18,11 +18,11 @@ Chronospp Model Studio 是 Chronospp 脚本语言的 `.chm` 包工作台。它�
 
 ## Features
 
-- **清单校验** — 读取包目录的 `chm.json`，校验 `name`、`import`、`version`、`main`、`requires`、`descriptions`，并检查入口文件与说明文件是否存在。
+- **清单校验** — 读取包目录的 `chm.json`，校验 `name`、`import`、`version`、`main`、`requires`、`descriptions` 与可选的 `changelog`（字符串或字符串数组，拒绝空项/非字符串），并检查入口文件与说明文件是否存在。
 - **打包 `.chm`** — 把包目录内文件写成 ZIP（store 模式）归档，逐文件计算 CRC32，并输出 SHA-256 摘要。
 - **检查包** — 同时支持包目录和生成的 `.chm`，读取 ZIP 中央目录、条目大小、CRC32、压缩方式与包内 `chm.json`。
-- **模板初始化** — `POST /api/init` 为新包生成 `chm.json`、`index.chpp` 和 `README.md`，已有 `chm.json` 时拒绝覆盖。
-- **仓库索引** — `POST /api/index` 扫描目录下的 `.chm`，生成 `index.json`，无效包进入 `errors` 而不影响其他条目。
+- **模板初始化** — `POST /api/init` 为新包生成 `chm.json`（含 `changelog: ["Initial release."]`）、`index.chpp` 和 `README.md`，已有 `chm.json` 时拒绝覆盖。
+- **仓库索引** — `POST /api/index` 扫描目录下的 `.chm`，生成 `index.json`（包条目包含规范化后的 `changelog` 数组），无效包进入 `errors` 而不影响其他条目。
 - **摘要清单** — 打包时可同时写入或更新同目录的 `SHA256SUMS`（标准 `sha256sum` 格式），保留清单中其他包的条目；`verify-sums` CLI 与 `POST /api/verify-sums` 可校验 `.chm` 是否与清单一致。
 - **工作台五种模式** — 默认版与 Apple Design 版 UI 的“验证清单 / 打包 .chm / 检查包 / 初始化包 / 生成索引”都可直接操作；初始化可填写包名与导入名，索引可指定输出路径并查看坏包错误。
 - **两套工作台 UI** — 默认版按 App Craft Pro V3.0 构建，Apple Design 版提供可拖动分段控件、弹簧原位缩放与半透明材质；两套界面共用同一组 API，Apple 版在窄屏下会缩小分段字号。
@@ -119,7 +119,7 @@ CHM_STUDIO_ARGS="pack examples/hello-package --out hello-package.chm" chpp run c
 
 ### 测试
 
-测试会启动 `chm-studio.exe`（或解释器），覆盖健康检查、UI 静态页（含 `init` / `index` / `SHA256SUMS` 标记）、校验、打包、检查、摘要清单生成与校验、`init`、`index`、坏归档错误收集，以及 CLI 的 `--version` / `--help` / `validate` / `pack` / `verify-sums` / `inspect` / `init` / `index` 与错误退出：
+测试会启动 `chm-studio.exe`（或解释器），覆盖健康检查、UI 静态页（含 `init` / `index` / `SHA256SUMS` 标记）、校验（含 `changelog` 字符串/数组与非法类型/空项拒绝）、打包、检查、摘要清单生成与校验、`init` 模板、`index` 索引输出 `changelog`、坏归档错误收集，以及 CLI 的 `--version` / `--help` / `validate` / `pack` / `verify-sums` / `inspect` / `init` / `index` 与错误退出：
 
 ```bash
 # CBE 原生可执行文件（默认）
@@ -157,6 +157,7 @@ CHM_STUDIO_MODE=interpreter node tests/smoke.mjs
 - UI 通过本地路径访问文件，不提供浏览器上传目录。
 - 默认版与 Apple Design 版 UI 均已接入 `init` / `index`，两套界面共用同一组 API；Apple 版的分段控件在窄屏下自动缩小字号。
 - `chm.json` 的 `requires` 目前只校验依赖包名；版本约束由 `chm-store` 在安装时求值。
+- `chm.json` 的 `changelog` 是可选纯文本说明（字符串或字符串数组，每个条目必须非空）；不校验 Markdown 或版本号格式，`chm-store` 会在包详情与更新日志中展示。
 - CLI 在 Windows 上通过 `GetCommandLineA` 读取参数，Unix 上读取 `/proc/self/cmdline`；解释器下使用 `CHM_STUDIO_ARGS`。`index` 即使发现坏包也会写出索引文件，但会以非零状态退出并在输出中列出错误。
 - Releases 提供 Windows amd64 与 Linux amd64/arm64 构建；macOS 仍需自行编译 `chpp` 与 `chm-studio`。
 

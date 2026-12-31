@@ -633,7 +633,7 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(15, 118, 1
           <div class="help-step">
             <div class="help-step-index">01 · MANIFEST</div>
             <h3>准备 chm.json</h3>
-            <p>在包目录根放一份 chm.json，声明 name、import、version、main、requires 和 descriptions。main 可以是一个文件或文件数组。</p>
+            <p>在包目录根放一份 chm.json，声明 name、import、version、main、requires 和 descriptions，可选 changelog 写更新说明。main 可以是一个文件或文件数组。</p>
           </div>
           <div class="help-step">
             <div class="help-step-index">02 · PACK</div>
@@ -842,7 +842,7 @@ function setMode(mode) {
   // 别把 outField 一直显示着，validate/inspect 看了会以为要填输出路径。
   const labels = { validate: "验证清单", pack: "打包 .chm", inspect: "检查包", init: "初始化包", index: "生成索引" };
   const hints = {
-    validate: "包含 chm.json 的文件夹。验证 name、import、version、main、requires 和 descriptions。",
+    validate: "包含 chm.json 的文件夹。验证 name、import、version、main、requires、descriptions 和可选的 changelog。",
     pack: "包含 chm.json 的文件夹。打包会把目录内文件写成 ZIP store 格式的 .chm。",
     inspect: "可以填包目录，也可以填生成的 .chm 文件路径。检查会读取清单和 ZIP 中央目录。",
     init: "新包目录：会生成 chm.json、index.chpp 和 README.md，已有 chm.json 时不会覆盖。",

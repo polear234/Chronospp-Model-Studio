@@ -27,6 +27,10 @@
 
 - [x] `SHA256SUMS` 摘要清单生成与校验：`pack --sums` / `POST /api/pack` 的 `sums` 参数写入或更新同目录清单（保留其他包条目），`verify-sums` CLI 与 `POST /api/verify-sums` 校验 `.chm` 与清单；两套 UI 的打包模式新增摘要清单开关
 
+## 已完成（0.7.0）
+
+- [x] `chm.json` 可选 `changelog` 字段（字符串或非空字符串数组）：校验、`validate` 返回、`index` 输出与 `init` 模板；smoke 覆盖非法类型/空项拒绝；修复 CBE 无参数启动 `cliArgs()` 越界
+
 ## 下一步
 
 - [ ] ZIP deflate 压缩写入与读取

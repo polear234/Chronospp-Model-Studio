@@ -6,5 +6,6 @@
   "author": "Chronospp",
   "main": "index.chpp",
   "requires": [],
-  "descriptions": ["README.md"]
+  "descriptions": ["README.md"],
+  "changelog": ["Initial hello package release."]
 }
